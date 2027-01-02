@@ -27,8 +27,10 @@ struct SearchView: View {
     /// Thumbnails shown so far; the count and "Zu Album hinzufügen …" always cover every hit.
     @State private var shown = Self.page
     private static let page = 2_000
+    @Environment(\.photoColumns) private var columns
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The side a photo's thumbnail is asked for, and its long press lifts that image.
-    private static let photoSide: CGFloat = 110
+    private var photoSide: CGFloat { columns.map { CGFloat($0.side) } ?? 110 }
     @Namespace private var zoom
     /// The column of a suggestion's symbol grows with the text size: a fixed 24 pt let the
     /// symbol run over the word at the largest size (review P3-12 / G3-07).
@@ -47,6 +49,9 @@ struct SearchView: View {
 
     private var isEmptyQuery: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    /// Under the words on the thread everything begins where they do.
+    private var margin: CGFloat { input.hasOwnField ? 36 : Theme.Spacing.l }
+
     /// The field's prompt, wherever the field sits: an example the search understands, a whole
     /// sentence when Apple Intelligence can turn it into terms (`SmartAssistant`).
     static var prompt: Text {
@@ -57,14 +62,15 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 if isEmptyQuery {
-                    startingPoints
+                    // The search of „Neue Startseite“ is calm until one writes, and says less then (A299).
+                    if !input.hasOwnField { startingPoints }
                 } else {
-                    if !suggestions.isEmpty { suggestionList }
+                    if !suggestions.isEmpty, !input.hasOwnField { suggestionList }
                     if let rewrite = model.lastSearchRewrite, !answer.searching {
                         Label("Verstanden als: \(rewrite)", systemImage: "apple.intelligence")
                             .font(.footnote).foregroundStyle(.noteText)
                     }
-                    if !result.tokens.isEmpty {
+                    if !result.tokens.isEmpty, !input.hasOwnField {
                         FlowLayout(spacing: Theme.Spacing.xs) {
                             ForEach(Array(result.tokens.enumerated()), id: \.offset) { _, token in
                                 SearchTokenChip(token: token, dropped: result.dropped.contains(token))
@@ -77,17 +83,19 @@ struct SearchView: View {
                         if answer.text.isEmpty {
                             // The first answer is worked out: calm tiles where the hits will be
                             // (design wave 3, DS-18: no spinner).
-                            waitingTiles(count: 6)
+                            waitingTiles(count: input.hasOwnField ? 0 : 6)
                                 .accessibilityLabel(Text("Suche läuft"))
                         } else {
-                            emptyState
+                            nothing
                         }
                     } else {
                         hits
                     }
                 }
             }
-            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.horizontal, margin)
+            // Under the thread the first hits come softly (A299); today's page changes at once, as ever.
+            .animation(.smooth(duration: 0.3), value: input.hasOwnField && !result.ids.isEmpty)
         }
         .background(input.hasOwnField ? Color.clear : Theme.background)
         .navigationTitle("Suchen")
@@ -137,7 +145,10 @@ struct SearchView: View {
             suggestions = completions
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let found = await model.search(text)
+            var found = await model.search(text)
+            #if ALBUMIST_OWNER
+            if input.hasOwnField, let own = await model.voyageSearch(found, for: text) { (found, input.voyage) = (own.found, own) }
+            #endif
             guard !Task.isCancelled else { return }
             // A word the completions continue is still being typed, never "nicht erkannt" (P3-13).
             result = found.beside(completions, for: text)
@@ -222,7 +233,7 @@ struct SearchView: View {
         return Button {
             open(id, from: key)
         } label: {
-            AssetThumbnail(id: id, side: Self.photoSide, place: PhotoSpeech.place(of: hit))
+            AssetThumbnail(id: id, side: photoSide, place: PhotoSpeech.place(of: hit))
                 .aspectRatio(1, contentMode: .fill)
                 .matchedTransitionSource(id: key, in: zoom)
                 .contentShape(Rectangle())
@@ -232,7 +243,7 @@ struct SearchView: View {
         .accessibilityLabel(Text(AssetThumbnail.spokenDate(hit?.asset.creationDate, facts: hit)))
         .accessibilityIdentifier("search.result")
         // The long press (DS-06a): the photo larger, with what a hit offers.
-        .photoMenu(id, place: .search, side: Self.photoSide, available: hit != nil) { action in
+        .photoMenu(id, place: .search, side: photoSide, available: hit != nil) { action in
             perform(action, on: id, from: key)
         }
     }
@@ -327,9 +338,20 @@ extension SearchView {
         .accessibilityIdentifier("search.empty")
     }
 
+    @ViewBuilder private var nothing: some View {
+        #if ALBUMIST_OWNER
+        if input.hasOwnField { VoyageNothing(state: result.emptyState, text: answer.text) } else { emptyState }
+        #else
+        emptyState
+        #endif
+    }
+
     @ViewBuilder private var hits: some View {
+        #if ALBUMIST_OWNER
+        if input.hasOwnField { VoyageHits(found: result, hits: input.voyage.hits) }
+        #endif
         // The best hits first when the analysis is surer about some photos than others.
-        if !result.top.isEmpty {
+        if !result.top.isEmpty, !input.hasOwnField {
             Text("Beste Treffer").font(.headline)
             ScrollView(.horizontal) {
                 HStack(spacing: 3) {
@@ -342,7 +364,9 @@ extension SearchView {
             }
             .scrollIndicators(.hidden)
         }
-        HStack {
+        // In the largest text count and button stand below each other: side by side each broke over four lines.
+        let line = input.hasOwnField && typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+        line {
             Text("\(result.ids.count) \(result.ids.count.formatted()) Treffer").font(.footnote).foregroundStyle(.noteText).monospacedDigit()
                 .accessibilityIdentifier("search.count")
             Spacer()
@@ -351,11 +375,13 @@ extension SearchView {
             Button { addingToAlbum = result.ids } label: {
                 Text("Zu Album hinzufügen …")
                     .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(input.hasOwnField ? .leading : .center)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
+            .tint(input.hasOwnField ? Color.primary : nil)
         }
-        PhotoTileGrid(count: min(result.ids.count, shown)) {
+        PhotoTileGrid(count: min(result.ids.count, shown), margin: margin) {
             ForEach(result.ids.prefix(shown), id: \.self) { id in
                 thumbnail(id, source: "grid")
             }
@@ -377,7 +403,7 @@ extension SearchView {
     /// are worked out: no spinner (design wave 3, DS-18). One element for VoiceOver, which the
     /// caller names.
     private func waitingTiles(count: Int) -> some View {
-        PhotoTileGrid(count: count) {
+        PhotoTileGrid(count: count, margin: margin) {
             ForEach(0..<count, id: \.self) { _ in
                 ThumbnailGround()
                     .aspectRatio(1, contentMode: .fill)
@@ -396,6 +422,10 @@ extension SearchView {
 final class SearchInput {
     /// The page has a field of its own and its own ground: neither the system's field nor today's background is drawn („Neue Startseite“, A299).
     @ObservationIgnored let hasOwnField: Bool
+    #if ALBUMIST_OWNER
+    /// What the search of that field said last.
+    var voyage = VoyageAnswer()
+    #endif
     var text = ""
     var isPresented = false
     /// Raised to take the keyboard away (`leftInCode`); the field's modifier answers each raise

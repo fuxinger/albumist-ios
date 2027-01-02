@@ -54,14 +54,64 @@ extension AppModel {
         return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
     }
 
-    /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
-    /// the middle of its country as long as the map with the places is not made.
-    func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {
+    /// The search on the thread (`VoyageSearch`), and the trips it found something in, worked out before any of it is shown: so the photos do not
+    /// move down once more as their trips come.
+    func voyageSearch(_ found: SearchResult, for text: String) async -> VoyageAnswer? {
+        let made = await asked(found, for: text), hits = await voyageHits(made.found)
+        return Task.isCancelled ? nil : VoyageAnswer(found: made.found, ask: made.ask, hits: hits)
+    }
+
+    /// A word that is none yet is searched as the library knows it, and of all it can become the first one is taken that leads to a trip: „Ba“ is
+    /// Barcelona, not the trees at home.
+    private func asked(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
+        let asks = VoyageAsk.all(found, beside: await searchSuggestions(for: text, limit: 40), for: text)
+        guard let first = asks.first else { return (found, nil) }
+        let trips = voyageTrips.map(\.assetIDs)
+        // A whole sentence is asked once: the search may take the iPhone's own language model for it (`search`).
+        for ask in asks.prefix(text.split(whereSeparator: \.isWhitespace).count < 3 ? 8 : 1) {
+            let found = await search(ask.whole)
+            guard !Task.isCancelled else { break }
+            if await Self.leads(found.ids, to: trips) { return (found, ask) }
+        }
+        return (await search(first.whole), first)
+    }
+
+    @concurrent
+    nonisolated private static func leads(_ found: [AssetID], to trips: [Set<AssetID>]) async -> Bool {
+        found.contains { photo in trips.contains { $0.contains(photo) } }
+    }
+
+    /// The trips in which a search found something (`VoyageOrder.found`), worked out off the main thread.
+    private func voyageHits(_ found: SearchResult) async -> [VoyageHit] {
+        guard !found.ids.isEmpty else { return [] }
+        let removed = removedFromProposals, all = voyageTrips
+        let trips = all.map { VoyageOrder.Trip(id: $0.id, photos: $0.assetIDs.subtracting(removed[$0.id] ?? []), covers: voyagePhotos(of: $0)) }
+        let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return await Self.voyageHits(found.top + found.ids, trips, facts: factsByID).compactMap { hit in
+            byID[hit.id].map { VoyageHit(trip: $0, photo: hit.photo) }
+        }
+    }
+
+    @concurrent
+    nonisolated private static func voyageHits(_ hits: [AssetID], _ trips: [VoyageOrder.Trip<AlbumistID, AssetID>],
+                                               facts: FactsByID) async -> [(id: AlbumistID, photo: AssetID?)] {
+        var seen = Set<AssetID>()
+        return VoyageOrder.found(hits.filter { seen.insert($0).inserted }, in: trips) { id in
+            guard let fact = facts[id] else { return nil }
+            let rank = PreviewRank(fact)
+            return rank == .sensitive ? nil : (fact.aestheticsScore ?? 0) + (fact.asset.isFavorite ? 0.25 : 0) - 4 * Double(rank.rawValue)
+        }
+    }
+
+    /// Where each of the trips was, as today's globe on the start page has it (`StartGlobe`): the trip's own place, or the middle of its country as
+    /// long as the map with the places is not made.
+    func voyageStops(of trips: [AlbumProposal]) -> [VoyageEarth.Stop] {
         let summary = travel.map?.summary
         let countries = Dictionary(travelCount.trips.map { ($0.id, $0.mainCountry) }, uniquingKeysWith: { first, _ in first })
-        return trips.compactMap { trip in
-            if let place = summary?.trip(trip.id)?.geometry.destination, place.isPlausible { return place }
-            return countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+        return trips.map { trip in
+            let own = summary?.trip(trip.id)?.geometry.destination
+            let country = countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+            return VoyageEarth.Stop(trip: trip.id, place: own.flatMap { $0.isPlausible ? $0 : nil } ?? country)
         }
     }
 
@@ -69,6 +119,9 @@ extension AppModel {
     var voyageOpenAlbums: Int {
         StartPage.openCount(proposals: proposals.filter { $0.kind.area != .trips }, open: startOpenIDs, areas: startAreas)
     }
+
+    /// The albums Albumist made or added to: the number the album page has over them („Alle 12“).
+    var voyageOwnAlbums: Int { AlbumTabSections(inventory: inventory, managed: managedAlbums, history: history, undone: undonePlans).albumistAlbums.count }
 
     /// What needs the person, as the cards of today's start page have it (`StartTopCards`). `asksForAccess`: the page still says that
     /// Albumist sees only a few photos.

@@ -33,6 +33,16 @@ enum VoyagePhotoFront {
         }
     }
 
+    /// Where there is most to see from left to right, for a part of the photo this wide (in shares of it); nil: nowhere more than in the middle.
+    static func middle(of photo: UIImage, wide: Double) async -> Double? {
+        await looking.run { () -> Double? in
+            guard photo.imageOrientation == .up, let points = photo.cgImage else { return nil }
+            let asked = VNGenerateAttentionBasedSaliencyImageRequest()
+            try? VNImageRequestHandler(cgImage: points, orientation: .up, options: [:]).perform([asked])
+            return asked.results?.first.flatMap { picture(of: $0.pixelBuffer) }.flatMap { VoyageFound.middle(of: $0, wide: wide) }
+        } ?? nil
+    }
+
     nonisolated private static func look(at photo: CGImage) -> Found {
         let handler = VNImageRequestHandler(cgImage: photo, orientation: .up, options: [:])
         let subjects = VNGenerateForegroundInstanceMaskRequest(), people = VNDetectHumanRectanglesRequest()
@@ -52,7 +62,8 @@ enum VoyagePhotoFront {
         // No single thing stands in front: then everything under a clear sky does, as the film already cuts it (`FilmCutout.Quality.carries`).
         if found.front == nil, let cutout = FilmCutoutPictures.cutout(UIImage(cgImage: photo)) {
             let part = stride(from: 3, to: cutout.subject.count, by: 4).map { cutout.subject[$0] }
-            found.front = VoyageFront.Full(columns: cutout.width, rows: cutout.height, part: part, isGround: true)
+            let full = VoyageFront.Full(columns: cutout.width, rows: cutout.height, part: part, isGround: true)
+            found.front = full.closed(over: max(cutout.width / 120, 2))
         }
         return found
     }

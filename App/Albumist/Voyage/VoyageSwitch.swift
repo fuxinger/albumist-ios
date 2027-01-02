@@ -12,8 +12,8 @@ final class VoyageSwitch {
     static let brokenKey = "voyage.brokenStarts"
     static let mostBroken = 2
 
-    /// The first opening was seen, or the person did not want to.
-    static let seenKey = "voyage.beginningSeen"
+    /// The first opening was seen, or the person did not want to. The number goes up when it was made anew: then it is shown once more.
+    static let seenKey = "voyage.beginningSeen.2"
 
     private(set) var isOn: Bool
     /// The new start page begins with its first opening (`VoyageBeginning`): once, and again when it is asked for in the settings.
@@ -40,6 +40,7 @@ final class VoyageSwitch {
         (isOn, gaveUp) = (on, false)
         kept?.set(on, forKey: Self.key)
         kept?.set(0, forKey: Self.brokenKey)
+        if !on, kept != nil { VoyageKeptStore.forget() }
     }
 
     func beginningWasSeen() {
@@ -54,8 +55,9 @@ final class VoyageSwitch {
         let pace = UserDefaults.standard.string(forKey: VoyageStrip.paceKey) ?? "not moved yet"
         let front = UserDefaults.standard.string(forKey: VoyagePhotoFront.paceKey) ?? "no photo"
         let beginning = UserDefaults.standard.string(forKey: VoyageStory.paceKey) ?? "not seen"
+        let first = UserDefaults.standard.string(forKey: VoyagePhotos.paceKey) ?? "none"
         return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace), in front: \(front), \(VoyageEarth.reportLine), "
-            + "beginning: \(beginning)"
+            + "beginning: \(beginning), first photo: \(first)"
     }
 
     /// The new page comes up now.
@@ -89,6 +91,8 @@ struct VoyageSection: View {
                 }
                 .accessibilityIdentifier("settings.voyage.beginning")
             }
+            VoyageTypeLicense(words: words("Schrift der neuen Startseite: Cormorant Garamond (SIL Open Font License 1.1)",
+                                           "Typeface of the new start page: Cormorant Garamond (SIL Open Font License 1.1)"))
         } footer: {
             Text(verbatim: store.gaveUp
                  ? words("Die neue Startseite ist zweimal nicht gestartet und darum wieder aus. Nur in deinen eigenen Builds.",

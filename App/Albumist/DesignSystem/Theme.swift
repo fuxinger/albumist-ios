@@ -321,9 +321,12 @@ private struct WholeWordsLabel: View {
     let configuration: LabelStyleConfiguration
     let alignment: HorizontalAlignment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.quietRows) private var isQuiet
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
+        if isQuiet {
+            configuration.title
+        } else if typeSize.isAccessibilitySize {
             VStack(alignment: alignment, spacing: Theme.Spacing.xs) {
                 configuration.icon
                 configuration.title
@@ -454,11 +457,14 @@ extension View {
 /// There the picker becomes a navigation row whose choices are full-width, wrapping rows.
 struct AdaptivePickerStyle: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.quietRows) private var isQuiet
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if typeSize.isAccessibilitySize {
             content.pickerStyle(.navigationLink)
+        } else if isQuiet {
+            content.pickerStyle(.menu).tint(Color.noteText)
         } else {
             content.pickerStyle(.menu)
         }

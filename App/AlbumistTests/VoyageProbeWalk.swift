@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistMap
 @testable import Albumist
 
 extension VoyageProbe {
@@ -18,7 +19,7 @@ extension VoyageProbe {
 
         /// The picture, and when it was: so the log says where a slow walk lost its time.
         @discardableResult
-        private func picture(_ name: String) async throws -> UIImage {
+        func picture(_ name: String) async throws -> UIImage {
             let from = CACurrentMediaTime(), shown = try await VoyageProbe.shot(window), until = CACurrentMediaTime()
             VoyageProbe.keep(shown, as: "\(name)-\(look.rawValue)", window)
             print("VOYAGE_FACT \(look) \(name) at \(String(format: "%.1f s, drawn in %.1f s", from - began, until - from))")
@@ -26,7 +27,7 @@ extension VoyageProbe {
         }
 
         /// The dark ground reaches the screen's edge, beside the keyboard too: there was a white strip.
-        private func isDarkToTheFoot(_ shown: UIImage, _ name: String) {
+        func isDarkToTheFoot(_ shown: UIImage, _ name: String) {
             guard let whole = shown.cgImage, let foot = whole.cropping(to: CGRect(x: 0, y: whole.height - 2, width: 16, height: 2)) else { return }
             var grey = [UInt8](repeating: 255, count: 1)
             CGContext(data: &grey, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?
@@ -35,7 +36,7 @@ extension VoyageProbe {
         }
 
         /// Large enough for a finger, and on the screen.
-        private func isLargeEnough(_ ids: [String], least: Double = 44) {
+        func isLargeEnough(_ ids: [String], least: Double = 44) {
             let all = ScreenTree.objects(in: window)
             for id in ids {
                 let place = all.last { ScreenTree.identifier(of: $0) == id }?.accessibilityFrame ?? .zero
@@ -44,21 +45,30 @@ extension VoyageProbe {
             }
         }
 
-        /// Every photo that was given is cut and looked at.
-        private func photos() async throws {
-            let isThere = await VoyageProbe.until(25) { VoyageProbe.given > 0 && VoyageProbe.looked >= VoyageProbe.given }
-            if !isThere { print("VOYAGE_FACT \(look) \(VoyageProbe.looked) of \(VoyageProbe.given) photos looked at") }
+        /// Every photo near the one in the middle is there.
+        func photos() async throws {
+            #expect(await VoyageProbe.photosAreThere(model, in: window), "a photo is missing")
             try await wait(0.8)
+            await rests()
         }
 
-        private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
-        private func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
-        private func isThere(_ id: String) -> Bool { VoyageProbe.object(id, in: window) != nil }
-        private var pages: Int { VoyageProbe.pages(in: window) }
-        private var known: [String] { VoyageProbe.known(window).sorted() }
-        private var step: Double { window.bounds.width + VoyageRoom.gap }
+        /// The photo has come out of the dark, and the thread lies in it.
+        private func rests() async {
+            let isStill = await VoyageProbe.until(8) { silk?.isMoving == false }
+            #expect(isStill, "the thread does not come to rest: \(silk?.pace.line ?? "there is none")")
+        }
 
-        private var strip: UIScrollView {
+        /// The start page's own thread, over its photos.
+        var silk: SilkView? { ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil } }
+
+        func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
+        func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
+        func isThere(_ id: String) -> Bool { VoyageProbe.object(id, in: window) != nil }
+        var pages: Int { VoyageProbe.pages(in: window) }
+        var known: [String] { VoyageProbe.known(window).sorted() }
+        var step: Double { window.bounds.width + VoyageRoom.gap }
+
+        var strip: UIScrollView {
             get throws { try #require(ScreenTree.views(in: window, of: UIScrollView.self).max { $0.contentSize.width < $1.contentSize.width }) }
         }
 
@@ -94,7 +104,7 @@ extension VoyageProbe {
         }
 
         func start() async throws {
-            try #require(await VoyageProbe.until(15) { isThere("voyage.open") }, "the page did not draw: \(known)")
+            try #require(await VoyageProbe.until(60) { isThere("voyage.open") }, "the page did not draw: \(known)")
             #expect(model.voyageTrips.count >= 5, "\(model.voyageTrips.count) trips")
             try await photos()
             try await picture("start")
@@ -109,21 +119,109 @@ extension VoyageProbe {
             #expect(abs(photo.minY) < 1 && abs(photo.height - window.bounds.height) < 1, "the page lies at \(photo)")
         }
 
-        /// By hand between two photos, as a finger holds them.
-        func betweenTwoPhotos() async throws {
-            let strip = try strip, last = strip.contentOffset.x
-            #expect(abs(last / step - Double(model.voyageTrips.count - 1)) < 0.01, "it begins at \(last / step), not with the newest")
-            strip.contentOffset.x = last - step * 0.45
-            try await wait(0.5)
-            try await picture("between")
-            strip.contentOffset.x = last
+        /// The iPhone is turned in the hand, to one side and to the other, and laid on a table: the silk goes along, and rests when the hand does.
+        func tilts(_ hand: VoyageHand) async throws {
+            let silk = try #require(silk, "no thread"), before = silk.now.picture.threads.last
+            func moved() -> Double {
+                let ways = zip(silk.now.picture.threads.last?.way.points ?? [], before?.way.points ?? []).map { $0.x - $1.x }
+                return ways.max { abs($0) < abs($1) } ?? 0
+            }
+            // While it is turned: a Mac that stands still for a moment loses what it read, and begins anew with the next turn.
+            func turned(_ speed: Double, _ name: String) async throws -> Double {
+                hand.turns = speed
+                let goes = await VoyageProbe.until(8) { moved() * speed > 90 }, most = moved()
+                hand.turns = 0
+                #expect(goes, "\(name): the thread goes \(most) points along")
+                try await wait(0.8)
+                try await picture(name)
+                return most
+            }
+            // It asks the sensors a moment after the page came, and answers once the hand was still.
             try await wait(2)
+            let right = try await turned(30, "tiltedRight"), drawn = silk.pace.tilted, rested = await rests(silk)
+            #expect(drawn > 5 && rested, "\(drawn) pictures while it was turned, \(silk.pace.tilted) a while later")
+            let left = try await turned(-30, "tiltedLeft")
+            print("VOYAGE_FACT \(look) tilted to the right it moves \(right) points, to the left \(left), \(silk.pace.line)")
+            hand.isFlat = true
+            #expect(await VoyageProbe.until(5) { abs(moved()) < 0.01 }, "on the table it does not come back")
+        }
+
+        /// Nothing is drawn for the hand any more, for half a second: a Mac draws more slowly than an iPhone, so the thread takes longer to its place.
+        private func rests(_ silk: SilkView) async -> Bool {
+            for _ in 0..<8 {
+                let drawn = silk.pace.tilted
+                try? await Task.sleep(for: .seconds(0.5))
+                if silk.pace.tilted == drawn { return true }
+            }
+            return false
+        }
+
+        /// As a finger draws the next photo in: the thread comes to it, is pulled and brings the photo. Then held between the two, and let go.
+        func betweenTwoPhotos(_ names: [Int: String] = [8: "swiped8", 14: "swiped14"]) async throws {
+            let strip = try strip, last = strip.contentOffset.x, thread = VoyageStrip.latest, high = window.bounds.height * 0.54
+            #expect(abs(last / step - Double(model.voyageTrips.count - 1)) < 0.01, "it begins at \(last / step), not with the newest")
+            for beat in 1...14 {
+                let way = step * 0.5 * VoyageGlobe.smooth(Double(beat), 0, 14)
+                thread?.touch = CGPoint(x: 30 + way, y: high)
+                strip.contentOffset.x = last - way
+                try await wait(0.016)
+                if look == .usual, let name = names[beat] { try await picture(name) }
+            }
+            try await wait(0.8)
+            try await picture("between")
+            thread?.touch = nil
+            strip.contentOffset.x = last
+            try await wait(1)
+            await rests()
+        }
+
+        /// What is laid beside the draft.
+        func sharp(_ name: String = "sharp") async throws {
+            try #require(await VoyageProbe.until(60) { isThere("voyage.open") }, "the page did not draw: \(known)")
+            try await photos()
+            try await picture("\(name)0")
+            if name == "sharp" { try await sharpBetween() }
+            let strip = try strip, last = strip.contentOffset.x
+            for number in 1..<model.voyageTrips.count {
+                try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 }
+                try await wait(1)
+                try await photos()
+                try await picture("\(name)\(number)")
+            }
+        }
+
+        /// The newest trip's silk has a loose end: that lifts off the earth as soon as nobody holds it.
+        private func looseEnd() async throws {
+            let live = try #require(live, "no earth"), earth = live.earth, from = CGPoint(x: window.bounds.width * 0.72, y: window.bounds.height * 0.36)
+            try #require(await VoyageProbe.until(15) { earth.canBeTaken }, "nothing to turn it with")
+            live.isTaken(at: from)
+            for step in 1...60 {
+                live.isMoved(to: CGPoint(x: from.x - Double(step) * 3, y: from.y + Double(step) * 1.2))
+                try await wait(0.016)
+            }
+            live.isLeft()
+            try #require(await VoyageProbe.until(20) { earth.looseEnd == 1 }, "the thread's loose end hangs out by \(earth.looseEnd)")
+            try await wait(1.2)
+            try await picture("sharpLoose")
+            #expect(await VoyageProbe.until(40) { earth.isStill }, "it does not go back")
+        }
+
+        private func sharpBetween() async throws {
+            try await betweenTwoPhotos([:])
+            let pull = try pull
+            _ = await VoyageProbe.until(20) { live?.earth.still != nil }
+            try await tap("voyage.world") { abs(pull.contentOffset.y - window.bounds.height) < 1 }
+            try await wait(1.5)
+            try await picture("sharpBelow")
+            try await looseEnd()
+            pull.contentOffset.y = 0
+            try await wait(1)
+            try await search()
         }
 
         /// The button „Frühere Reise“: the thread hears of every step of the way.
         func older() async throws {
-            let strip = try strip, last = strip.contentOffset.x, silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first, "no thread")
-            let before = silk.pace.pictures
+            let strip = try strip, last = strip.contentOffset.x, silk = try #require(silk, "no thread"), before = silk.pace.pictures
             try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step)) < 1 }
             try await wait(2.5)
             let drawn = silk.pace.pictures - before
@@ -146,21 +244,23 @@ extension VoyageProbe {
             let isDrawn = await VoyageProbe.until(20) { live?.earth.still != nil }
             print("VOYAGE_FACT \(look) \(VoyageEarth.reportLine), below \(pull.contentSize.height - height)")
             try #require(isDrawn, "the earth was not drawn")
-            let still = live?.earth.still?.cgImage, row = (still?.dataProvider?.data as Data?)?.prefix((still?.width ?? 0) * 4)
-            #expect(row?.isEmpty == false && row?.allSatisfy { $0 == 0 } == true, "the glow over the earth ends with an edge")
-            for part in look == .usual ? [0.2, 0.45, 0.7] : [0.45] {
+            let earth = live?.earth, still = earth?.still?.cgImage, top = Int((earth?.order?.top ?? 0) * (earth?.order?.scale ?? 0))
+            let row = (still?.dataProvider?.data as Data?)?.dropFirst(top * (still?.bytesPerRow ?? 0)).prefix((still?.width ?? 0) * 4)
+            #expect(row?.isEmpty == false && row?.allSatisfy { $0 == 0 } == true, "the glow over the earth ends with an edge at \(top)")
+            for part in look == .usual ? [0.3, 0.55, 0.8] : [0.55] {
                 pull.contentOffset.y = height * part
                 try await wait(0.6)
                 try await picture("pull\(Int(part * 100))")
             }
             pull.contentOffset.y = 0
             try await wait(0.6)
+            if look == .usual { try await twoFingers(pull) }
             print("VOYAGE_FACT \(look) before the globe is tapped it lies at \(pull.contentOffset.y)")
             try await tap("voyage.world") { abs(pull.contentOffset.y - height) < 1 }
             try await wait(1.5)
             try await picture("below")
             print("VOYAGE_FACT \(look) under the photo: \(known)")
-            if look == .usual { isLargeEnough(["voyage.trips", "voyage.albums", "voyage.history"]) }
+            if look == .usual { isLargeEnough(["voyage.trips", "voyage.albums", "voyage.settings"]) }
             let rest = pull.contentSize.height - height * 2
             guard rest > 1 else { return }
             pull.contentOffset.y = height + rest
@@ -172,125 +272,123 @@ extension VoyageProbe {
 
         private var live: VoyageEarthLive? { ScreenTree.views(in: window, of: VoyageEarthLive.self).first }
 
-        /// As a finger does: taken, turned a little at every beat, let go.
+        /// As a finger does: taken, drawn over the screen, let go. What stands under it makes room, and comes again when it was left alone.
         func turnsTheEarth() async throws {
             let live = try #require(live, "no earth"), earth = live.earth
-            try #require(await VoyageProbe.until(15) { earth.brush != nil }, "nothing to turn it with")
-            let before = try #require(earth.scene?.globe.middle.longitude)
-            live.isTaken()
-            for _ in 0..<60 {
-                live.isTurned(by: 4)
+            try #require(await VoyageProbe.until(15) { earth.canBeTaken }, "nothing to turn it with")
+            #expect(earth.isLive, "it rose without being drawn anew")
+            let before = try #require(earth.globe), from = CGPoint(x: window.bounds.width * 0.3, y: window.bounds.height * 0.34)
+            live.isTaken(at: from)
+            for step in 1...70 {
+                live.isMoved(to: CGPoint(x: from.x + Double(step) * 2.4, y: from.y + Double(step) * 0.8))
                 try await wait(0.016)
             }
-            live.isLeft(at: 900)
-            try await wait(0.2)
-            #expect(earth.isTurned, "the turned earth was not drawn")
-            try await wait(3)
-            let after = try #require(live.globe).middle.longitude
-            print("VOYAGE_FACT the earth turned from \(before) to \(after), \(earth.brush?.textures.megabytes ?? 0) MB: \(live.pace.line)")
-            #expect(remainder(before - after, 360) > 20, "it did not turn")
-            var scene = try #require(earth.scene)
-            scene.globe = try #require(live.globe)
-            let drawn = try #require(earth.brush?.picture(scene), "no picture")
-            VoyageProbe.keep(UIImage(cgImage: drawn), as: "turned", window)
-        }
-
-        /// The ways under the earth, there and back.
-        func rows() async throws {
-            for row in ["voyage.trips", "voyage.suggestions", "voyage.albums", "voyage.history", "voyage.settings"] {
-                try await tap(row) { pages == 2 }
-                try await wait(1)
-                try await picture(String(row.dropFirst(7)))
-                try await goBack(to: 1)
+            try await wait(0.4)
+            try await picture("inHand")
+            let held = try #require(earth.globe)
+            #expect(earth.alone > 0.95 && remainder(before.middle.longitude - held.middle.longitude, 360) > 20, "it did not turn: \(held)")
+            live.isTaken(at: CGPoint(x: held.centre.x, y: held.centre.y), by: 2)
+            for _ in 0..<40 {
+                live.isMoved(to: CGPoint(x: held.centre.x, y: held.centre.y), near: 1.018)
+                try await wait(0.016)
             }
-            let pull = try pull
-            #expect(abs(pull.contentOffset.y - window.bounds.height) < 1, "back it lies at \(pull.contentOffset.y)")
-            try await picture("back")
+            try await picture("near")
+            #expect(try #require(earth.globe).radius > held.radius * 1.7, "two fingers bring it no nearer")
+            live.isLeft()
+            let isBack = await VoyageProbe.until(20) { earth.isStill }, after = try #require(earth.globe)
+            print("VOYAGE_FACT the earth stood at \(before.middle), in the hand at \(held.middle), then \(after.middle): \(live.pace.line)")
+            #expect(isBack && earth.alone == 0 && abs(after.radius - before.radius) < 0.5, "it does not go back: \(after)")
+            try await wait(0.5)
+            try await picture("handBack")
         }
+    }
+}
 
-        /// After „Anlegen“ the note with „Rückgängig“ stands on an opened page and on the start page too, whole and on the screen. No album is made here:
-        /// the walk only shows the note (`QuickCreateTests` hold what it does).
-        func undoNote() async throws {
-            let trip = try #require(model.voyageTrips.last), state = QuickCreateState.shared
-            let plan = OrganizationPlanner().makePlan(from: [ConfirmedProposal(proposal: trip, decision: .createNew(title: "Eine Reise", folderPath: nil))],
-                                                      inventory: CollectionInventory(), overrides: OverrideSet())
-            let note = try #require(QuickCreateBanner(plan: plan, proposalID: trip.id))
-            defer { state.banner = nil }
-            try await tap("voyage.trips") { pages == 2 }
-            state.banner = note
-            try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on an opened page: \(known)")
+// What the page opens, and what comes over it.
+extension VoyageProbe.Walk {
+    /// The ways under the earth, there and back, and from „Alben“ on to the suggestions and the history.
+    func rows() async throws {
+        for row in ["voyage.trips", "voyage.albums", "voyage.settings"] {
+            try await tap(row) { pages == 2 }
             try await wait(1)
-            try await picture("notePage")
-            // Does an opened page know of the note? Its list then ends above it.
-            let ends = ScreenTree.views(in: window, of: UIScrollView.self).map { Int($0.adjustedContentInset.bottom) }
-            print("VOYAGE_FACT \(look) the lists of the opened page end \(ends) above the screen's foot, the edge itself is \(window.safeAreaInsets.bottom)")
+            try await picture(String(row.dropFirst(7)))
+            for further in row == "voyage.albums" ? ["albums.ideas", "albums.history"] : [] {
+                try await tap(further) { pages == 3 }
+                try await wait(1)
+                try await picture(String(further.dropFirst(7)))
+                try await goBack(to: 2)
+            }
+            try await goBack(to: 1)
+        }
+        let pull = try pull
+        #expect(abs(pull.contentOffset.y - window.bounds.height) < 1, "back it lies at \(pull.contentOffset.y)")
+        try await picture("back")
+    }
+
+    /// After „Anlegen“ the note with „Rückgängig“ stands on an opened page and on the start page too, whole and on the screen. No album is made here:
+    /// the walk only shows the note (`QuickCreateTests` hold what it does).
+    func undoNote() async throws {
+        let trip = try #require(model.voyageTrips.last), state = QuickCreateState.shared
+        let plan = OrganizationPlanner().makePlan(from: [ConfirmedProposal(proposal: trip, decision: .createNew(title: "Eine Reise", folderPath: nil))],
+                                                  inventory: CollectionInventory(), overrides: OverrideSet())
+        let note = try #require(QuickCreateBanner(plan: plan, proposalID: trip.id))
+        defer { state.banner = nil }
+        try await tap("voyage.trips") { pages == 2 }
+        state.banner = note
+        try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on an opened page: \(known)")
+        try await wait(1)
+        try await picture("notePage")
+        // Does an opened page know of the note? Its list then ends above it.
+        let ends = ScreenTree.views(in: window, of: UIScrollView.self).map { Int($0.adjustedContentInset.bottom) }
+        print("VOYAGE_FACT \(look) the opened page's lists end \(ends) above the screen's foot, the edge is \(window.safeAreaInsets.bottom)")
+        isLargeEnough(["quickCreate.undo"], least: 28)
+        try await goBack(to: 1)
+        state.banner = note
+        let pull = try pull, height = pull.contentOffset.y
+        for (place, name) in [(height, "noteBelow"), (0, "noteStart")] {
+            pull.contentOffset.y = place
+            try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on the start page: \(known)")
+            try await wait(1)
+            // Under the earth the last row is a pull away where the screen is low.
+            if place > 0 { pull.contentOffset.y = pull.contentSize.height - window.bounds.height }
+            try await wait(0.5)
+            try await picture(name)
             isLargeEnough(["quickCreate.undo"], least: 28)
-            try await goBack(to: 1)
-            state.banner = note
-            let pull = try pull, height = pull.contentOffset.y
-            for (place, name) in [(height, "noteBelow"), (0, "noteStart")] {
-                pull.contentOffset.y = place
-                try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on the start page: \(known)")
-                try await wait(1)
-                // Under the earth the last row is a pull away where the screen is low.
-                if place > 0 { pull.contentOffset.y = pull.contentSize.height - window.bounds.height }
-                try await wait(0.5)
-                try await picture(name)
-                isLargeEnough(["quickCreate.undo"], least: 28)
-                // What is under it makes room.
-                let button = VoyageProbe.object(place > 0 ? "voyage.settings" : "voyage.film", in: window)?.accessibilityFrame ?? .zero
-                let way = VoyageProbe.object("quickCreate.undo", in: window)?.accessibilityFrame ?? .zero
-                #expect(button.height > 0 && button.maxY <= way.minY, "\(name): the note lies on the button, \(way) on \(button)")
-            }
-            pull.contentOffset.y = height
+            // What is under it makes room.
+            let button = VoyageProbe.object(place > 0 ? "voyage.settings" : "voyage.film", in: window)?.accessibilityFrame ?? .zero
+            let way = VoyageProbe.object("quickCreate.undo", in: window)?.accessibilityFrame ?? .zero
+            #expect(button.height > 0 && button.maxY <= way.minY, "\(name): the note lies on the button, \(way) on \(button)")
         }
+        pull.contentOffset.y = height
+    }
 
-        /// Up again: the photo as it was, and nothing of the turned earth is kept.
-        func photoAgain() async throws {
-            let pull = try pull
-            pull.contentOffset.y = 0
-            try await wait(1)
-            #expect(live?.earth.brush == nil && live?.earth.isTurned == false, "what turning needs is still there")
-        }
+    /// Up again: the photo as it was, and the earth as its still picture has it.
+    func photoAgain() async throws {
+        let pull = try pull
+        pull.contentOffset.y = 0
+        try await wait(1)
+        await rests()
+        #expect(live?.earth.isLive == false, "the earth is still drawn anew")
+    }
 
-        /// The line loose, tight, and with a word on it.
-        func search() async throws {
-            try await tap("voyage.search") { isThere("voyage.search.field") }
-            try await wait(1.5)
-            isDarkToTheFoot(try await picture("searchLoose"), "searchLoose")
-            let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
-            let silk = ScreenTree.views(in: window, of: SilkView.self).last
-            #expect(field.becomeFirstResponder())
-            try await wait(1.6)
-            print("VOYAGE_FACT \(look) the line tightens: \(silk?.pace.line ?? "no thread")")
-            try await picture("searchTight")
-            field.insertText("Rom")
-            try await wait(1.6)
-            isDarkToTheFoot(try await picture("searchHits"), "searchHits")
-            print("VOYAGE_FACT \(look) search: \(known)")
-            field.resignFirstResponder()
-            try await goBack(to: 1)
-        }
-
-        /// A tap on the photo, and what waits for the person: the capsule, and today's cards behind it.
-        func tripAndNeeds() async throws {
-            try await tap("voyage.open") { pages == 2 }
-            try await wait(1.5)
-            try await picture("trip")
-            try await goBack(to: 1)
-            model.recheckedSuggestions = 3
-            try #require(await VoyageProbe.until(5) { isThere("voyage.need") }, "no capsule: \(known)")
-            try await wait(0.7)
-            try await picture("need")
-            try await tap("voyage.need") { window.rootViewController?.presentedViewController != nil }
-            try await wait(1.5)
-            try await picture("needs")
-            model.recheckedSuggestions = 0
-            try #require(await VoyageProbe.until(5) { window.rootViewController?.presentedViewController == nil }, "the sheet stays though nothing waits")
-            let pull = try pull
-            try await tap("voyage.world") { abs(pull.contentOffset.y - window.bounds.height) < 1 }
-            try await tap("voyage.world") { pages == 2 }
-        }
+    /// A tap on the photo, and what waits for the person: the capsule, and today's cards behind it.
+    func tripAndNeeds() async throws {
+        try await tap("voyage.open") { pages == 2 }
+        try await wait(1.5)
+        try await picture("trip")
+        try await goBack(to: 1)
+        model.recheckedSuggestions = 3
+        try #require(await VoyageProbe.until(5) { isThere("voyage.need") }, "no capsule: \(known)")
+        try await wait(0.7)
+        try await picture("need")
+        try await tap("voyage.need") { window.rootViewController?.presentedViewController != nil }
+        try await wait(1.5)
+        try await picture("needs")
+        model.recheckedSuggestions = 0
+        try #require(await VoyageProbe.until(5) { window.rootViewController?.presentedViewController == nil }, "the sheet stays though nothing waits")
+        let pull = try pull
+        try await tap("voyage.world") { abs(pull.contentOffset.y - window.bounds.height) < 1 }
+        try await tap("voyage.world") { pages == 2 }
     }
 }
 #endif

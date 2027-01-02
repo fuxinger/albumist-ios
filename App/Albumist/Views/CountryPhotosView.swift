@@ -10,6 +10,7 @@ struct CountryPhotosView: View {
     @State private var viewing: PhotoViewer.Start?
     /// The photo zooms out of its thumbnail and back into it.
     @Namespace private var zoom
+    @Environment(\.photoColumns) private var columns
 
     var body: some View {
         let country = model.countryPhotos(code)
@@ -117,7 +118,7 @@ struct CountryPhotosView: View {
                 Button {
                     viewing = PhotoViewer.Start(id: facts.id, ids: all)
                 } label: {
-                    AssetThumbnail(id: facts.id, side: 110)
+                    AssetThumbnail(id: facts.id, side: columns.map { CGFloat($0.side) } ?? 110)
                         .aspectRatio(1, contentMode: .fill)
                         .matchedTransitionSource(id: facts.id, in: zoom)
                         .contentShape(Rectangle())

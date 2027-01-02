@@ -205,8 +205,9 @@ struct AlbumScreen: View {
     /// "Zu Album hinzufügen …" from a photo's long press.
     @State private var addingToAlbum: [AssetID]?
     @Namespace private var zoom
+    @Environment(\.photoColumns) private var columns
     /// The side a photo's thumbnail is asked for, and its long press lifts that image.
-    private static let photoSide: CGFloat = 110
+    private var photoSide: CGFloat { columns.map { CGFloat($0.side) } ?? 110 }
 
     var body: some View {
         Group {
@@ -324,7 +325,7 @@ struct AlbumScreen: View {
         Button {
             open(photo, ids: ids)
         } label: {
-            AssetThumbnail(id: photo, side: Self.photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))
+            AssetThumbnail(id: photo, side: photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))
                 .aspectRatio(1, contentMode: .fill)
                 .matchedTransitionSource(id: photo, in: zoom)
                 .contentShape(Rectangle())
@@ -332,7 +333,7 @@ struct AlbumScreen: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(AssetThumbnail.spokenDate(model.creationDates[photo], facts: model.factsByID[photo])))
         .accessibilityIdentifier("album.photo")
-        .photoMenu(photo, place: .album, side: Self.photoSide) { action in
+        .photoMenu(photo, place: .album, side: photoSide) { action in
             perform(action, on: photo, ids: ids)
         }
     }

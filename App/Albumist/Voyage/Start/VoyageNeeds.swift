@@ -16,10 +16,14 @@ struct VoyageCapsule: View {
                 Text(verbatim: need.words).font(.subheadline.weight(.medium)).lineLimit(1)
                 if more > 0 { Text(verbatim: "+\(more)").font(.subheadline).opacity(0.75) }
             }
-            .padding(.horizontal, 4)
+            .foregroundStyle(VoyageLook.words)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .contentShape(.capsule)
+            .modifier(VoyageGlass(form: .capsule))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .buttonStyle(.glass)
+        .buttonStyle(VoyagePress())
         .accessibilityLabel(Text(verbatim: more > 0 ? "\(need.words), und \(more) weitere Hinweise" : need.words))
         .accessibilityHint(Text(verbatim: "Zeigt, was zu tun ist"))
         .accessibilityIdentifier("voyage.need")
@@ -52,6 +56,17 @@ struct VoyageNeedsSheet: View {
         .onChange(of: model.voyageNeeds(asksForAccess: true).isEmpty) { _, nothing in
             if nothing, EmptyLibraryCard.state(for: model) == nil { dismiss() }
         }
+    }
+}
+
+/// „Fotos freigeben“ is said on the first three visits only, then it stands under the earth.
+enum VoyageAccessAsk {
+    static let key = "voyage.accessSeen"
+    static var isDue: Bool { UserDefaults.standard.integer(forKey: key) < 3 }
+
+    static func wasSeen(limited: Bool) {
+        guard limited, isDue else { return }
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
     }
 }
 #endif

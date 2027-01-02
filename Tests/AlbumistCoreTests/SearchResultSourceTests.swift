@@ -22,9 +22,9 @@ struct SearchResultSourceTests {
                       ".accessibilityLabel(Text(AssetThumbnail.spokenDate(model.creationDates[photo], facts: model.factsByID[photo])))")]
         // Then where it was taken, as the thumbnail's value after a video's length, read right after the name (A144, D-67);
         // no value of the cell's own, which hid the length (UI run 49773632670, flow-full).
-        let places = ["App/Albumist/Views/SearchView.swift": "AssetThumbnail(id: id, side: Self.photoSide, place: PhotoSpeech.place(of: hit))",
+        let places = ["App/Albumist/Views/SearchView.swift": "AssetThumbnail(id: id, side: photoSide, place: PhotoSpeech.place(of: hit))",
                       "App/Albumist/Views/AlbumsView.swift":
-                        "AssetThumbnail(id: photo, side: Self.photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))"]
+                        "AssetThumbnail(id: photo, side: photoSide, place: PhotoSpeech.place(of: model.factsByID[photo]))"]
         for (path, place, label) in cells {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             let cell = try #require(AppSource.body(of: place, in: code), "\(path): no photo cell")

@@ -11,36 +11,48 @@ enum VoyageOrder {
         }.map(\.element.id)
     }
 
-    /// The photos to try, best first: upright ones before the others, for only they fill the screen. One far down the row is no longer beautiful
-    /// enough for that.
-    static func tries<ID>(_ photos: [(id: ID, aspect: Double?)], among: Int = 14, most: Int = 5) -> [ID] {
-        let near = photos.prefix(among), upright = near.filter { ($0.aspect ?? 1.5) <= VoyagePhotoPlan.upright }
-        // The best of the others follows after two: a sharp photo in landscape format before a third blurry upright one.
-        let rest = near.filter { ($0.aspect ?? 1.5) > VoyagePhotoPlan.upright }
-        return Array((upright.prefix(3) + rest).prefix(most)).map(\.id)
-    }
-}
-
-/// How much of the screen a photo takes. An upright one fills it; one in landscape format would lose two thirds of its width, so it keeps more
-/// of itself, stands at the top and melts into the dark at its foot.
-enum VoyagePhotoPlan {
     /// Width for height up to which a photo counts as upright.
     static let upright = 0.9
-    /// So much of a photo's width stays at least, unless it would be too low.
-    static let seen = 0.6
-    static let lowest = 0.52
 
-    /// The photo's height on the screen, in shares of the screen's.
-    static func height(aspect: Double, width: Double, height: Double) -> Double {
-        guard aspect.isFinite, aspect > 0, width > 0, height > 0 else { return 1 }
-        return min(1, max(lowest, width / (seen * aspect) / height))
+    /// The photos to try, best first: upright ones before the others, of which the screen shows only a third. One far down the row is no longer
+    /// beautiful enough for that.
+    static func tries<ID>(_ photos: [(id: ID, aspect: Double?)], among: Int = 14, most: Int = 5) -> [ID] {
+        let near = photos.prefix(among), upright = near.filter { ($0.aspect ?? 1.5) <= Self.upright }
+        // The best of the others follows after two: a sharp photo in landscape format before a third blurry upright one.
+        let rest = near.filter { ($0.aspect ?? 1.5) > Self.upright }
+        return Array((upright.prefix(3) + rest).prefix(most)).map(\.id)
     }
 
-    /// Where the photo begins to melt, in shares of its own height; nil: it fills the screen.
-    static func melts(from height: Double) -> Double? { height >= 0.995 ? nil : 0.62 }
+    /// A trip as a search sees it: all its photos, and those its page shows, best first.
+    struct Trip<ID: Sendable, Photo: Hashable & Sendable>: Sendable {
+        var id: ID
+        var photos: Set<Photo>
+        var covers: [Photo] = []
+    }
 
-    /// How far down one still sees it, in shares of its own height: to there the thread lies in it, and what is in front hides it.
-    static func isSeen(to height: Double) -> Double { melts(from: height).map { $0 + (1 - $0) * 0.55 } ?? 1 }
+    /// The trips in which a search found something, the newest first, each with the photo that stands for it: the first of its own covers that was
+    /// found, or the best photo the search found there. One with no more than a photo or two of them stands there only if no other has more.
+    /// `hits`: of two that are as good the first one is taken; `trips`: from the oldest to the newest; `worth`: how good a photo is, nil: it is never
+    /// shown as the one that stands for others.
+    static func found<ID, Photo>(_ hits: [Photo], in trips: [Trip<ID, Photo>], worth: (Photo) -> Double? = { _ in 0 }) -> [(id: ID, photo: Photo?)] {
+        var homes: [Photo: [Int]] = [:]
+        for (number, trip) in trips.enumerated() { for photo in trip.photos { homes[photo, default: []].append(number) } }
+        var counts = trips.map { _ in 0 }, best = [(photo: Photo, worth: Double)?](repeating: nil, count: trips.count)
+        for photo in hits {
+            guard let here = homes[photo] else { continue }
+            let own = worth(photo) ?? -.infinity
+            for number in here {
+                counts[number] += 1
+                if own > best[number]?.worth ?? -.infinity { best[number] = (photo, own) }
+            }
+        }
+        let all = Set(hits), some = trips.indices.reversed().filter { counts[$0] > 0 }
+        let much = some.filter { counts[$0] > 2 || counts[$0] * 10 >= trips[$0].photos.count }
+        return (much.isEmpty ? some : much).map { number in
+            let trip = trips[number]
+            return (trip.id, trip.covers.first { trip.photos.contains($0) && all.contains($0) } ?? best[number]?.photo)
+        }
+    }
 }
 
 /// What needs the person now, the most pressing first (the order of today's start page, `StartTopCards`): the page names only the first one, in

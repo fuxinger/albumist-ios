@@ -3,7 +3,8 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// The new start page before there is a trip (A299): the thread's free end in the dark and what Albumist does; or why there is nothing.
+/// The new start page before there is a trip (A299): the silk of the first opening rises in the dark and ends the sentence that says what Albumist
+/// does, or why there is nothing. Once there are trips the opening goes on with it.
 struct VoyageFirstDay: View {
     var screen: VoyageScreen
     @Environment(AppModel.self) private var model
@@ -11,6 +12,10 @@ struct VoyageFirstDay: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var ask = FinishNotificationAsk.shared
     @State private var showsWays = false
+    /// Where the sentence ends: the silk's tip is its full stop.
+    @State private var stop: SIMD2<Double>?
+
+    private static let space = "voyage.first"
 
     fileprivate enum Now: Equatable {
         case empty(EmptyLibraryState)
@@ -31,15 +36,13 @@ struct VoyageFirstDay: View {
         return model.analysisRunsOrSettles || model.suggestionsRebuilding || !model.analysedOnce ? .looking(nil) : .noTrips
     }
 
-    /// The words' room: under the thread, in the largest letters the whole page.
-    private var room: Double {
-        max((Double(screen.size.height) - screen.top - screen.foot - screen.note) * (typeSize.isAccessibilitySize ? 1 : 0.6) - VoyageLook.foot, 1)
-    }
-
     var body: some View {
-        let now = now
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        let now = now, height = Double(screen.size.height), high = height / 874, isLarge = typeSize.isAccessibilitySize
+        ZStack(alignment: .top) {
+            if !isLarge {
+                // Pulled up, the thread is gone before one sees that it ends at this page's foot.
+                silk.accessibilityHidden(true).visualEffect { silk, proxy in silk.opacity(Self.stays(proxy, height, until: 0.3)) }
+            }
             // No scroll view of its own: it lies in the one with the earth. The largest letters get as large as the page can carry.
             ViewThatFits(in: .vertical) {
                 words(now)
@@ -47,33 +50,36 @@ struct VoyageFirstDay: View {
                 words(now).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 words(now).dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            .frame(maxHeight: room, alignment: .bottom)
+            .padding(.top, isLarge ? screen.top : 184 * high)
+            .padding(.bottom, screen.foot + screen.note + 26)
+            // And the words before they come between the two buttons at the top.
+            .visualEffect { words, proxy in words.opacity(Self.stays(proxy, height, until: 0.24)) }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, screen.top)
-        .padding(.bottom, screen.foot + screen.note + VoyageLook.foot)
         .foregroundStyle(VoyageLook.words)
-        .frame(width: screen.size.width, height: screen.size.height)
-        .background {
-            if !typeSize.isAccessibilitySize {
-                VoyageStillThread(knots: Self.thread, isFree: true).accessibilityHidden(true)
-            }
-        }
+        .frame(width: screen.size.width, height: screen.size.height, alignment: .top)
+        .coordinateSpace(.named(Self.space))
         .environment(\.colorScheme, .dark)
         .sheet(isPresented: $showsWays) { VoyageNeedsSheet().sheetSize(.short) }
         .task { await ask.refresh() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await ask.refresh() } } }
     }
 
-    private func words(_ now: Now) -> some View {
-        VoyageFirstWords(now: now, ask: ask, onWays: { showsWays = true }, onResume: { model.startAnalysis(cause: .tap) })
+    /// The earth rises: how much of this page is still to be seen, and until which share of the way.
+    nonisolated private static func stays(_ page: GeometryProxy, _ height: Double, until share: Double) -> Double {
+        1 - VoyageGlobe.smooth(-Double(page.frame(in: .scrollView(axis: .vertical)).minY) / max(height, 1), 0.02, share)
     }
 
-    /// From close by at the left edge up to its free end: far away and thin.
-    private static let thread: @Sendable (CGSize) -> [SilkPoint] = { size in
-        [(-0.06, 0.52, 13.0), (0.1, 0.46, 12.0), (0.28, 0.42, 10.5), (0.44, 0.43, 9.0), (0.56, 0.47, 8.0), (0.66, 0.486, 7.0), (0.75, 0.465, 6.0),
-         (0.795, 0.42, 5.0), (0.765, 0.37, 4.2), (0.68, 0.343, 3.4), (0.58, 0.315, 2.8), (0.517, 0.285, 2.3), (0.533, 0.26, 2.0), (0.56, 0.237, 1.7)].map {
-            SilkPoint(x: $0.0 * size.width, y: $0.1 * size.height, width: $0.2, blur: max(0, ($0.2 - 8) * 0.18))
+    private func words(_ now: Now) -> some View {
+        VoyageFirstWords(now: now, ask: ask, width: screen.size.width, space: Self.space, ends: { stop = $0 }, onWays: { showsWays = true },
+                         onResume: { model.startAnalysis(cause: .tap) })
+    }
+
+    /// As the first opening has it while its first sentence stands (`VoyageFilm.dark`); here it rests.
+    private var silk: some View {
+        let stop = stop
+        return VoyageStillSilk { size in
+            guard let stop, size.width > 0 else { return VoyagePicture() }
+            return VoyageFilm(on: VoyageStage(width: size.width, height: size.height), isCalm: true).dark(.init(time: 100, stop: stop))
         }
     }
 }
@@ -82,12 +88,17 @@ struct VoyageFirstDay: View {
 private struct VoyageFirstWords: View {
     var now: VoyageFirstDay.Now
     var ask: FinishNotificationAsk
+    var width: Double
+    var space: String
+    var ends: (SIMD2<Double>) -> Void
     var onWays: () -> Void
     var onResume: () -> Void
-    @ScaledMetric(relativeTo: .largeTitle) private var title: CGFloat = 42
+    @ScaledMetric(relativeTo: .largeTitle) private var title: CGFloat = 54
+    @ScaledMetric(relativeTo: .title3) private var small: CGFloat = 26
 
     var body: some View {
-        VStack(spacing: 14) { content }
+        VStack(spacing: 18) { content }
+            .padding(.horizontal, 40 * width / 402)
             .frame(maxWidth: .infinity)
     }
 
@@ -114,16 +125,18 @@ private struct VoyageFirstWords: View {
     }
 
     private func words(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.system(size: min(title, 76), weight: .regular, design: .serif))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+        VoyageSentence(text: text, size: min(title, 84) * width / 402, space: space, ends: ends)
             .accessibilityIdentifier("voyage.first.title")
+            .padding(.horizontal, -18 * width / 402)
+            .padding(.bottom, 34)
     }
 
     private func line(_ text: String) -> some View {
-        Text(verbatim: text).font(.title3).foregroundStyle(VoyageLook.words.opacity(0.8)).multilineTextAlignment(.center)
+        Text(verbatim: text)
+            .font(VoyageType.font(small))
+            .lineHeight(.exact(points: small * 1.26))
+            .foregroundStyle(VoyageLook.words.opacity(0.85))
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -182,7 +195,7 @@ private struct VoyageFirstWords: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
-                .frame(minHeight: VoyageLook.button)
+                .frame(minHeight: 48)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

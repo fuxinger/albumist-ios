@@ -2,47 +2,40 @@
 import Observation
 import SwiftUI
 import AlbumistCore
-import AlbumistMap
 
-/// A trip's photo as the new start page shows it (A299): one part of it, cut to the pixel, over the whole screen, or in landscape format over its
-/// upper part.
-struct VoyagePhoto: Equatable, @unchecked Sendable {
-    let id: AssetID
-    let picture: CGImage
-    /// Which part of the photo that is, in shares of it.
-    let window: CGRect
-    /// How much of the screen's height it takes (`VoyagePhotoPlan`).
-    let height: Double
-    /// What the shade under the words is worked out from.
-    let look: TravelStageShade.Look
-    /// Who and what stands in it: the thread lies beside or behind them.
-    let stand: VoyageStand
-    /// The same picture, small and soft: for the search behind the magnifier.
-    let soft: CGImage?
+/// A trip's photo as the new start page shows it (A299): its cut, the dark it needs under the words, and the thread's own way through it.
+struct VoyagePhoto: Equatable, Sendable {
+    let cut: VoyageCut
+    /// For which page, and between which neighbours the thread lies.
+    let size: VoyagePhotos.Size
+    let lies: VoyageLies
+    let shown: VoyageRow.Photo
+    let rest: VoyageRest
 
-    static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }
-}
+    var id: AssetID { cut.id }
+    var name: String { cut.name }
+    var print: SilkPrint? { cut.print }
+    var soft: CGImage? { cut.soft }
 
-/// What the thread has to know of a photo; the same one only if it is the very same.
-final class VoyageStand: Sendable, Equatable {
-    /// Faces and whole persons in shares of the page.
-    let faces: [CGRect]
-    let people: [CGRect]
-    /// What stands in front in the photo, as sharp as the thread's edge needs it; nil: nothing, or it is not known.
-    let full: VoyageFront.Full?
-    /// The same over the whole page, small, for choosing a way.
-    let front: VoyageFront?
-    /// How much of the page's height the photo takes.
-    let height: Double
-
-    /// `melts`: from where on the photo is lost in the dark, in shares of its height; nil: as the start page has it.
-    init(faces: [CGRect] = [], people: [CGRect] = [], full: VoyageFront.Full? = nil, height: Double = 1, shape: Double = 2.17, melts: Double? = nil) {
-        let seen = full?.melting(from: melts ?? VoyagePhotoPlan.isSeen(to: height)), front = seen.flatMap { VoyageFront($0, height: height, shape: shape) }
-        (self.faces, self.people, self.height, self.front) = (faces, people, height, front)
-        self.full = front == nil ? nil : seen
+    init(_ cut: VoyageCut, between lies: VoyageLies, on size: VoyagePhotos.Size) {
+        (self.cut, self.size, self.lies) = (cut, size, lies)
+        let window = cut.window, picture = cut.found.picture, points = cut.place.width / window.z
+        var photo = VoyageRow.Photo(name: cut.name, part: cut.found.part(window), tone: cut.glance.tone,
+                                    shade: VoyageShade(for: cut.glance, words: size.words, isStrong: size.isStrong))
+        photo.spare = pointwiseMin(SIMD2(window.x - picture.x, picture.x + picture.z - window.x - window.z) * points, SIMD2(repeating: cut.place.spare))
+        photo.spare = pointwiseMax(photo.spare, SIMD2(0, 0))
+        shown = photo
+        rest = VoyageRest(cut.view, from: lies.from, until: lies.until, trip: lies.trip, in: size.room)
     }
 
-    static func == (a: VoyageStand, b: VoyageStand) -> Bool { a === b }
+    /// The same, worked out beside the screen's own work.
+    @concurrent
+    static func laid(_ cut: VoyageCut, between lies: VoyageLies, on size: VoyagePhotos.Size) async -> VoyagePhoto { VoyagePhoto(cut, between: lies, on: size) }
+
+    /// What speaks against it: no good way for the thread, or a face under the words.
+    var cost: Double { rest.cost + (cut.hidesFace(under: size.words.top) ? 2 : 0) }
+
+    static func == (a: Self, b: Self) -> Bool { a.name == b.name && a.lies == b.lies && a.size == b.size }
 }
 
 /// The photos of the trips near the one that is seen; the others are given back.
@@ -52,122 +45,150 @@ final class VoyagePhotos {
         case photo(VoyagePhoto)
         /// None is sharp on this iPhone: the colours of a small preview, if there was one.
         case colours([Color])
+
+        var isBare: Bool { if case .colours = self { true } else { false } }
     }
 
-    struct Wanted: Hashable {
+    struct Wanted: Hashable, Sendable {
         var trip: AlbumistID
         /// The photos to try, best first; none where the trip's preview is hidden.
         var photos: [AssetID]
+        var lies: VoyageLies
+        /// The first opening is due and ends with this trip.
+        var stage: VoyageStage?
     }
 
-    /// For which page the photos are cut.
-    struct Size: Hashable {
-        var width: Double
-        var height: Double
+    /// For which page the photos are cut, and where the words stand on it.
+    struct Size: Hashable, Sendable {
+        var room: VoyageRoom
         var scale: Double
-        /// Where the words begin, in shares of the page's height.
-        var words: Double
-        /// Every photo fills it, one in landscape format too: on the first opening's stage, where all stand in the same place.
-        var isStage = false
+        var words = VoyageShade.Words()
+        /// Increase Contrast.
+        var isStrong = false
     }
 
     private(set) var shown: [AlbumistID: Shown] = [:]
-    @ObservationIgnored private var made: [AlbumistID: Wanted] = [:]
-    @ObservationIgnored private var size: Size?
-    /// Photos; the tests give their own.
+    /// Out of which photos each one was chosen.
+    @ObservationIgnored private var chosen: [AlbumistID: [AssetID]] = [:]
+    /// Photos, and Apple's cut; the tests give their own.
     @ObservationIgnored let source: any CoverSource
-    /// Finds what stands in front; the tests give their own, for a simulator cannot tell.
-    typealias Finder = @Sendable (CGImage) async -> VoyagePhotoFront.Found?
-    @ObservationIgnored let finder: Finder
+    @ObservationIgnored let finder: VoyageCut.Finder?
 
-    init(from source: any CoverSource = ThumbnailCache.shared, front finder: @escaping Finder = { await VoyagePhotoFront.found(in: $0) }) {
-        (self.source, self.finder) = (source, finder)
-    }
+    init(from source: any CoverSource = ThumbnailCache.shared, front finder: VoyageCut.Finder? = nil) { (self.source, self.finder) = (source, finder) }
 
     /// Finds the photos in this order, the one that is seen first. Asked again it only looks for what is not there yet.
     func load(_ wanted: [Wanted], size: Size) async {
-        if self.size != size { (self.size, made) = (size, [:]) }
         let near = Set(wanted.map(\.trip))
-        for trip in shown.keys where !near.contains(trip) { (shown[trip], made[trip]) = (nil, nil) }
-        for one in wanted where made[one.trip] != one {
+        for trip in shown.keys where !near.contains(trip) { shown[trip] = nil }
+        // Never a photo the person took out of its trip, not even until its turn comes.
+        for one in wanted { if let old = self[one.trip], !one.photos.contains(old.id) { shown[one.trip] = nil } }
+        for one in wanted {
             guard !Task.isCancelled else { return }
-            // Never a photo the person took out of the trip.
-            if case .photo(let old)? = shown[one.trip], !one.photos.contains(old.id) { shown[one.trip] = nil }
-            for wait in CoverLoader.retryDelays.map(Optional.some) + [nil] {
-                let found = await VoyagePhotoLoader.first(of: one.photos, size: size, from: source, front: finder)
+            if let old = self[one.trip], chosen[one.trip] == one.photos, old.cut.place.holds(Self.place(one, size)) {
+                // Only the trips beside it are others now, or the words stand elsewhere.
+                guard old.lies != one.lies || old.size != size else { continue }
+                let now = await VoyagePhoto.laid(old.cut, between: one.lies, on: size)
                 guard !Task.isCancelled else { return }
-                if let found {
-                    shown[one.trip] = found
-                    // Colours alone are asked for again: iCloud may bring the photo.
-                    if case .photo = found { made[one.trip] = one }
-                    break
-                }
-                guard let wait else { break }
-                try? await Task.sleep(for: wait)
+                shown[one.trip] = .photo(now)
+                continue
             }
+            await finds(one, size)
+        }
+    }
+
+    private func finds(_ one: Wanted, _ size: Size) async {
+        for wait in CoverLoader.retryDelays.map(Optional.some) + [nil] {
+            let found = await VoyagePhotoLoader.first(one, size: size, from: source, front: finder)
+            guard !Task.isCancelled else { return }
+            if let found {
+                shown[one.trip] = found
+                if case .photo(let photo) = found { Self.times(photo) }
+                // Colours alone are asked for again: iCloud may bring the photo.
+                chosen[one.trip] = one.photos
+                return
+            }
+            guard let wait else { return }
+            try? await Task.sleep(for: wait)
         }
     }
 
     subscript(trip: AlbumistID) -> VoyagePhoto? {
         if case .photo(let photo)? = shown[trip] { photo } else { nil }
     }
+
+    /// For the diagnostic report: how long after the app's start the first photo was there, and whether it was known from the last time.
+    static let paceKey = "voyage.firstPhoto"
+    private static var isTimed = false
+
+    private static func times(_ photo: VoyagePhoto) {
+        guard !isTimed, let since = VoyageDusk.since else { return }
+        isTimed = true
+        UserDefaults.standard.set(String(format: "%.1f s, %@", since, photo.cut.isKnown ? "known" : "new"), forKey: paceKey)
+    }
+
+    fileprivate static func place(_ one: Wanted, _ size: Size) -> VoyageCut.Place {
+        VoyageCut.Place(width: size.room.width, height: size.room.height, scale: size.scale, spare: 32, stage: one.stage)
+    }
 }
 
-/// Finds and cuts one photo: only from the iPhone, only sharp ones, the first one where no face lies under the words.
+private extension VoyageCut.Place {
+    /// What was cut for it does for the other one too.
+    func holds(_ other: VoyageCut.Place) -> Bool {
+        var same = self
+        if other.stage == nil { same.stage = nil }
+        return same == other
+    }
+}
+
+/// Finds and cuts a trip's photo: only from the iPhone, only a sharp one, the first in which the thread has a good way and no face lies under the words.
 enum VoyagePhotoLoader {
     /// Old photos have fewer pixels than the screen: so much of it is sharp enough.
     static let least = 0.55
+    /// More than this speaks against a photo: then the trip's next one is looked at too, so many at most.
+    static let dear = 1.2
+    static let looks = 4
 
-    /// nil: Photos did not answer, nothing is known.
-    @MainActor
-    static func first(of photos: [AssetID], size: VoyagePhotos.Size, from source: any CoverSource,
-                      front finder: VoyagePhotos.Finder) async -> VoyagePhotos.Shown? {
-        var colours: [Color] = [], second: VoyagePhoto?
-        let full = CGSize(width: size.width * size.scale, height: size.height * size.scale)
-        for id in photos {
-            guard !Task.isCancelled else { return nil }
-            let asked = CoverLoader.Request(ids: [id], pixels: full, least: CGSize(width: full.width * least, height: full.height * least * 0.6))
-            let loaded = await CoverLoader.load(asked, from: source)
-            switch loaded.shown {
-            case .photo(let image, let focus):
-                guard let made = await cut(image, id: id, focus: focus, size: size, front: finder) else { continue }
-                if !made.hidesFace { return .photo(made.photo) }
-                second = second ?? made.photo
-            case .placeholder(let found):
-                if loaded.counted == nil { return second.map { .photo($0) } }
-                if colours.isEmpty { colours = found }
-            }
-        }
-        if let second { return .photo(second) }
-        return .colours(colours)
+    enum Answer {
+        case cut(VoyageCut)
+        /// It is not sharp on this iPhone: the colours of its small preview, if there is one.
+        case colours([Color])
+        /// Photos did not answer, or the caller went away: nothing is known.
+        case silent
     }
 
-    @concurrent
-    nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: VoyagePhotos.Size,
-                                        front finder: VoyagePhotos.Finder) async -> (photo: VoyagePhoto, hidesFace: Bool)? {
-        guard image.size.width > 0, image.size.height > 0, let found = await TravelStageFaces.found(in: image) else { return nil }
-        let aspect = image.size.width / image.size.height
-        let height = size.isStage ? 1 : VoyagePhotoPlan.height(aspect: aspect, width: size.width, height: size.height)
-        let faces = found.map { TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
-        let crop = TravelStageCrop(aspect: aspect, shape: size.width / (size.height * height), usual: (focus.x, focus.y), faces: faces)
-        let window = CGRect(x: crop.left, y: crop.top, width: crop.width, height: crop.height)
-        let columns = Int((size.width * size.scale).rounded()), rows = Int((size.height * height * size.scale).rounded())
-        guard !Task.isCancelled, let picture = await TravelBookCut.made(image, columns: columns, rows: rows, window: window),
-              let look = TravelStageLoader.look(of: picture, above: 1) else { return nil }
-        let soft = await TravelBookCut.made(image, columns: 48, rows: max(1, Int(48 / size.width * size.height * height)), window: window)
-        let onPage = found.map { face in
-            CGRect(x: (face.x - crop.left) / crop.width, y: (face.y - crop.top) / crop.height * height,
-                   width: face.width / crop.width, height: face.height / crop.height * height)
-        }.filter { $0.maxX > 0 && $0.minX < 1 }
-        // Half as sharp as the screen is enough for the thread's edge, and is found sooner.
-        let half = await TravelBookCut.made(image, columns: columns / 2, rows: rows / 2, window: window)
-        let who = if let half { await finder(half) } else { VoyagePhotoFront.Found?.none }
-        guard !Task.isCancelled else { return nil }
-        let people = (who?.people ?? []).map { CGRect(x: $0.minX, y: $0.minY * height, width: $0.width, height: $0.height * height) }
-        let stand = VoyageStand(faces: onPage, people: people, full: who?.front, height: height, shape: size.height / size.width,
-                                melts: size.isStage ? VoyageStage.melts : nil)
-        return (VoyagePhoto(id: id, picture: picture, window: window, height: height, look: look, stand: stand, soft: soft),
-                crop.hidesFace(faces, under: size.words / height))
+    /// nil: nothing is known.
+    @MainActor
+    static func first(_ wanted: VoyagePhotos.Wanted, size: VoyagePhotos.Size, from source: any CoverSource,
+                      front finder: VoyageCut.Finder?) async -> VoyagePhotos.Shown? {
+        var colours: [Color] = [], best: VoyagePhoto?, looked = 0
+        for id in wanted.photos where looked < looks {
+            guard !Task.isCancelled else { return nil }
+            switch await cut(id, for: VoyagePhotos.place(wanted, size), from: source, front: finder, isKept: true) {
+            case .cut(let cut):
+                let photo = await VoyagePhoto.laid(cut, between: wanted.lies, on: size)
+                guard photo.cost > dear else { return .photo(photo) }
+                if photo.cost < best?.cost ?? .infinity { best = photo }
+                looked += 1
+            case .colours(let found): if colours.isEmpty { colours = found }
+            case .silent: return best.map { .photo($0) }
+            }
+        }
+        return best.map { .photo($0) } ?? .colours(colours)
+    }
+
+    /// `isKept`: a page's photo, which is seen again; what is found in it is known the next time.
+    @MainActor
+    static func cut(_ id: AssetID, for place: VoyageCut.Place, from source: any CoverSource, front finder: VoyageCut.Finder?,
+                    isKept: Bool = false) async -> Answer {
+        let full = CGSize(width: place.width * place.scale, height: place.height * place.scale)
+        let asked = CoverLoader.Request(ids: [id], pixels: full, least: CGSize(width: full.width * least, height: full.height * least * 0.6))
+        let loaded = await CoverLoader.load(asked, from: source)
+        switch loaded.shown {
+        case .photo(let image, let focus):
+            let made = await VoyageCut.made(VoyageCut.Order(id: id, image: image, focus: focus, place: place, isKept: isKept), front: finder)
+            return made.map { .cut($0) } ?? (Task.isCancelled ? .silent : .colours([]))
+        case .placeholder(let found): return loaded.counted == nil ? .silent : .colours(found)
+        }
     }
 }
 #endif

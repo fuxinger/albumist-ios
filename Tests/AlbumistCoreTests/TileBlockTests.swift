@@ -37,6 +37,13 @@ struct TileBlockTests {
         #expect(TileBlock(count: 9, width: 842, minimum: 96, spacing: 3).parts.count == 2)
     }
 
+    /// From edge to edge: three columns on every iPhone held upright, and the row ends where the screen does.
+    @Test(arguments: [(320.0, 3), (375, 3), (402, 3), (440, 3), (667, 4), (874, 6)]) func fromEdgeToEdge(width: Double, count: Int) throws {
+        let columns = try #require(PhotoColumns(across: width))
+        #expect(columns.count == count && abs(columns.side * Double(count) + PhotoColumns.gap * Double(count - 1) - width) < 1e-9)
+        #expect(PhotoColumns(across: 0) == nil)
+    }
+
     /// Every grid of plain photo tiles has this outline.
     @Test func theAppsPhotoGridsHaveIt() throws {
         for file in ["SearchView.swift", "AlbumsView.swift", "CountryPhotosView.swift"] {

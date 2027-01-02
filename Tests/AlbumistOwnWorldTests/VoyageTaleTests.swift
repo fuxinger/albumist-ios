@@ -129,28 +129,55 @@ struct VoyageTaleTests {
         return try #require(VoyageTale(from: photos, last: photo(trips, "last")))
     }
 
-    @Test("One photo after the other, never more than two new ones a second, and at the end it stands")
+    @Test("One photo after the other, never more than one new one in nine tenths of a second, and at the end it stands")
     func theTalesScore() throws {
         let two = try #require(VoyageTale(from: [photo(0)], last: photo(1, "last"))), one = try #require(VoyageTale(from: [], last: photo(0, "last")))
         for tale in [try full(), try full(12), two, one] {
             let score = VoyageTaleScore(tale), scenes = score.scenes
-            #expect(score.arrives < 50, "\(score.arrives) s")
+            #expect(score.arrives < 60, "\(score.arrives) s")
             #expect(scenes.first?.from == 0 && scenes.last?.photo == tale.photos.last && scenes.last?.kind == .arrival)
-            #expect(scenes.allSatisfy { $0.from < $0.stands && $0.stands < $0.until })
+            #expect(scenes.filter(\.isFirst).count == 1 && scenes.first?.isFirst == true)
+            // The thread sets out, has the photo, it stands, sinks back and is gone.
+            #expect(scenes.allSatisfy { $0.from <= $0.caught && $0.caught < $0.stands && $0.stands < $0.leaves && $0.leaves < $0.gone })
             for (old, new) in zip(scenes, scenes.dropFirst()) {
-                #expect(old.until == new.from && new.from - old.from >= 1 / VoyageTaleScore.fastest - 1e-9, "\(new.from - old.from) s")
+                #expect(new.from == old.leaves && new.stands - old.stands >= 1 / VoyageTaleScore.fastest - 1e-9, "\(new.stands - old.stands) s")
                 #expect(old.photo.trip < new.photo.trip)
             }
             for (number, scene) in scenes.enumerated() {
-                #expect(score.scene(at: scene.from) == number && score.scene(at: scene.until - 1e-6) == number)
-                #expect(score.isThere(number, at: scene.from) == 0 && score.isThere(number, at: scene.stands) == 1)
+                #expect(score.scene(at: scene.from) == number && score.scene(at: scene.leaves - 1e-6) == number)
+                #expect(scene.isThere(at: scene.caught) == 0 && scene.isThere(at: scene.stands) == 1 && scene.isThere(at: scene.gone) == 0)
+                #expect(score.seen(at: scene.stands).contains(number) && !score.seen(at: scene.gone).contains(number))
             }
             #expect(score.scene(at: score.arrives + 9) == scenes.count - 1 && score.scene(at: -1) == 0)
-            #expect(score.grown(at: score.grows) == 0 && score.grown(at: score.arrives) == 1 && score.grows == scenes.last?.until)
+            #expect(score.grown(at: score.grows) == 0 && score.grown(at: score.arrives) == 1 && score.grows > (scenes.last?.stands ?? 99))
+            // The start page's words come once its photo stands, and the small words of before are long gone.
+            let words = score.arrives - VoyageTaleScore.ahead
+            #expect(score.grown(at: words) == 1 && score.words(of: scenes.count - 1, at: words - 2) == 0)
         }
     }
 
-    @Test("Never two names at once, and never a blink between the years")
+    /// Fetched by the thread, as Fuchs wants it (1.1.2027): it sets out before there is anything of the photo; only the very first hangs on it already.
+    @Test("No photo is simply there: the thread runs ahead and has it first")
+    func everyPhotoIsFetched() throws {
+        let scenes = VoyageTaleScore(try full()).scenes
+        #expect(scenes.count > 8 && scenes.dropFirst().allSatisfy { $0.runs > 0.25 && $0.comes >= 0.55 && $0.isThere(at: $0.caught - 0.01) == 0 })
+        // The quick ones are quickest in the middle.
+        let waits = zip(scenes, scenes.dropFirst()).filter { $0.kind == .quick && $1.kind == .quick }.map { $1.stands - $0.stands }
+        #expect(waits.count > 3 && (waits.min() ?? 0) < (waits.first ?? 0) && (waits.min() ?? 0) < (waits.last ?? 0), "\(waits)")
+    }
+
+    @Test("Every catch is felt once, when the thread has the photo; the first photo hangs on it already")
+    func everyCatchIsFelt() throws {
+        let score = VoyageTaleScore(try full()), end = score.arrives
+        let felt = stride(from: 0, through: end, by: 1.0 / 60).map(score.caught(by:))
+        #expect(felt.first == 0 && felt.last == score.scenes.count - 1)
+        #expect(zip(felt, felt.dropFirst()).allSatisfy { $1 == $0 || $1 == $0 + 1 }, "two at once, or one is taken back")
+        for (number, scene) in score.scenes.enumerated().dropFirst() {
+            #expect(score.caught(by: scene.caught - 0.01) == number - 1 && score.caught(by: scene.caught + 0.01) == number)
+        }
+    }
+
+    @Test("Never two names at once, every word with its own photo, and never a blink between the years")
     func theTalesWords() throws {
         let score = VoyageTaleScore(try full()), again = try #require(score.again), scenes = score.scenes
         #expect(scenes[again.scene].photo.trip == 40 && scenes[again.scene].kind == .again(old: photo(3, "lake", worth: 0.9, spot: lake), isSamePlace: true))
@@ -160,17 +187,23 @@ struct VoyageTaleTests {
             #expect(seen.count <= 2, "\(time) s: \(seen)")
             // Two at once only from year to year.
             if seen.count == 2 { #expect(seen.allSatisfy { scenes[$0].kind == .quick }, "\(time) s: \(seen)") }
-            // Every name and year is over its own photo.
-            for number in seen where scenes[number].kind != .quick { #expect(score.scene(at: time) == number, "\(time) s: words of \(number)") }
+            #expect(seen.allSatisfy { score.seen(at: time).contains($0) }, "\(time) s: words without their photo")
         }
-        let hurry = scenes.indices.filter { scenes[$0].kind == .quick && $0 > 0 && scenes[$0 - 1].kind == .quick }
-        #expect(hurry.count > 3)
-        for number in hurry {
-            for part in stride(from: 0.0, to: 0.55, by: 0.05) {
-                let time = scenes[number].from + (scenes[number].until - scenes[number].from) * part
-                #expect(score.words(of: number - 1, at: time) + score.words(of: number, at: time) > 0.45, "\(time) s")
+        // The next thread runs up where they stood: they have gone before its tip is there.
+        let looped = scenes.indices.filter { scenes[$0].isLooped }
+        #expect(looped.count > 1 && looped.allSatisfy { score.words(of: $0, at: scenes[$0].leaves + 0.2) < 0.01 && scenes[$0 + 1].hangs > 0 },
+                "\(looped): \(looped.map { score.words(of: $0, at: scenes[$0].leaves + 0.2) })")
+        for (number, scene) in scenes.enumerated() {
+            // It can be read.
+            let long = Double((0...Int(score.arrives * 30)).count { score.words(of: number, at: Double($0) / 30) > 0.9 }) / 30
+            #expect(long > (scene.kind == .quick ? 0.35 : scene.kind == .arrival ? 0.9 : 1.1), "the words of \(number) stand only \(long) s")
+            guard number > 0, scene.kind == .quick, scenes[number - 1].kind == .quick else { continue }
+            for part in stride(from: -0.1, through: 0.5, by: 0.05) {
+                let time = scene.from + part
+                #expect(score.words(of: number - 1, at: time) + score.words(of: number, at: time) > 0.45, "a blink at \(time) s")
             }
         }
+        #expect(score.words(of: 99, at: 1) == 0 && score.words(of: -1, at: 1) == 0)
         #expect(VoyageTaleScore.shows(after: 0) == 0 && VoyageTaleScore.shows(after: 3) == 1 && VoyageTaleScore.shows(after: VoyageTaleScore.pause) == 0)
     }
 }

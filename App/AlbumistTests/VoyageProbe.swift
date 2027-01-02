@@ -23,6 +23,12 @@ extension ScreenImageTests {
     func theNewStartPageOnTheFirstDay() async throws { try await VoyageProbe.walk(.firstDay) }
 
     @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageInFullSharpness() async throws { try await VoyageProbe.sharp() }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPagesLongestNames() async throws { try await VoyageProbe.sharp(named: VoyageProbe.longest) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
     func theSwitchTurnsTheAppAndBack() async throws { try await VoyageProbe.turn() }
 }
 
@@ -32,48 +38,18 @@ enum VoyageLookOf: String, Sendable {
 
 @MainActor
 enum VoyageProbe {
-    /// The project's free photos (`FilmProof/FOTOS.md`) stand for the made-up trips' own; those of a trip not named here are not on the iPhone.
-    struct FreePhotos: CoverSource {
-        static let names = ["wien": "castellina", "rom": "montepulciano", "paris": "paris", "newyork": "lissabon-bica", "kopenhagen": "kopenhagen",
-                            "florenz": "florenz", "kyoto": "siena", "lissabon": "lissabon-tram", "bodensee": "lissabon-abend", "island": "lissabon-balkon"]
-
-        func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
-            guard let trip = Self.names.keys.first(where: { id.rawValue.contains("-\($0)-") }), let name = Self.names[trip],
-                  let photo = FilmProofTests.photo(named: name) else { return .missing }
-            VoyageProbe.given += 1
-            // As large as Photos would give it: it fills what is asked for. Made once: Photos does not draw on the main thread either.
-            let scale = max(pixels.width / photo.size.width, pixels.height / photo.size.height, 1)
-            let size = CGSize(width: (photo.size.width * scale).rounded(.up), height: (photo.size.height * scale).rounded(.up))
-            if let known = Self.drawn[name], known.size == size { return .image(known, screenshot: false) }
-            let format = UIGraphicsImageRendererFormat()
-            (format.scale, format.opaque) = (1, true)
-            let large = UIGraphicsImageRenderer(size: size, format: format).image { _ in photo.draw(in: CGRect(origin: .zero, size: size)) }
-            Self.drawn[name] = large
-            return .image(large, screenshot: false)
-        }
-
-        private static var drawn: [String: UIImage] = [:]
-
-        func lookUp(_ ids: [AssetID]) async {}
-    }
-
-    /// How many photos were given, and looked at for what stands in front. A test build takes many seconds for the sky of one, so only the usual
-    /// look has it.
-    private(set) static var given = 0
-    private(set) static var looked = 0
-
-    static func front(_ look: VoyageLookOf) -> VoyagePhotos.Finder {
-        (given, looked) = (0, 0)
-        return { photo in
-            let found = look == .usual ? await VoyagePhotoFront.found(in: photo) : .init()
-            await MainActor.run { looked += 1 }
-            return found
-        }
-    }
+    /// What stands in front in a photo. A test build takes many seconds for the sky of one, so only the usual look has it.
+    static func front(_ look: VoyageLookOf) -> VoyageCut.Finder { { look == .usual ? await VoyagePhotoFront.found(in: $0) : .init() } }
 
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
+        // Without it no window has a tree of elements (run 53233297937: the film found no page, alone in its run).
+        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
+        // The pictures are of a page at rest; a film asks for the light that runs through the thread there (`VoyageStrip.breathes`).
+        VoyageStrip.breathesByItself = false
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
-        let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.locale, Locale(identifier: "de_DE")))
+        // A window of a test does not count as in front by itself (run 53223391831: the thread did not answer the hand).
+        let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.scenePhase, .active)
+            .environment(\.locale, Locale(identifier: "de_DE")))
         if look == .largest { host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }
         if look == .contrast { host.traitOverrides.accessibilityContrast = .high }
         window.rootViewController = host
@@ -83,9 +59,14 @@ enum VoyageProbe {
 
     /// The pictures of a walk are printed at its end: printing them holds the main thread for seconds, and with it what is measured.
     private static var kept: [(name: String, data: Data?)] = []
+    /// So many points a point. An iPhone has three; two are enough to find a fault, and a log carries all pictures of a walk.
+    static var sharpness = 2.0
+
+    /// The run's second pass has the months in German: its pictures have names of their own, so a log can be told to carry those alone.
+    static let tongue = ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"] == "de" ? "voyage-de" : "voyage"
 
     static func keep(_ picture: UIImage, as name: String, _ window: UIWindow) {
-        kept.append(("voyage-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
+        kept.append(("\(tongue)-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
     }
 
     static func printPictures() {
@@ -94,14 +75,15 @@ enum VoyageProbe {
     }
 
     static func walk(_ look: VoyageLookOf) async throws {
-        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
-        let model = try PassportFixture.modelOfTrips(in: folder)
+        let model = try model(in: folder)
         if look == .firstDay { model.snapshot = nil }
-        let stalls = VoyageStalls()
+        let stalls = VoyageStalls(), hand = VoyageHand()
+        if look == .usual { PhotoTiltSensor.shared.give { hand.reading() } }
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(look)), model, look), page = Walk(window: window, look: look, model: model)
         defer {
             stalls.ends()
+            PhotoTiltSensor.shared.give(nil)
             printPictures()
             window.isHidden = true
             window.rootViewController = nil
@@ -109,6 +91,7 @@ enum VoyageProbe {
         }
         if look == .firstDay { return try await page.firstDay() }
         try await page.start()
+        if look == .usual { try await page.tilts(hand) }
         try await page.betweenTwoPhotos()
         try await page.older()
         try await page.below()
@@ -122,6 +105,27 @@ enum VoyageProbe {
         if look == .usual { try await page.tripAndNeeds() }
     }
 
+    /// Ten pictures as sharp as the iPhone shows them, to lay beside the draft: every trip, one between two photos, the earth and the search.
+    /// `named`: only these trips, with other names.
+    static func sharp(named other: [String: String] = [:]) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
+        let all = trips.filter { $0.value.photo != nil && $0.key != "florenz" }
+        let seven = other.isEmpty ? all : Dictionary(uniqueKeysWithValues: other.map { ($0.key, Trip(title: $0.value, photo: all[$0.key]?.photo)) })
+        let model = try model(in: folder, of: seven)
+        givesFilms(model)
+        givesTiles(model, of: seven)
+        let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
+        sharpness = other.isEmpty ? 3 : 2
+        defer {
+            sharpness = 2
+            printPictures()
+            window.isHidden = true
+            window.rootViewController = nil
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try await Walk(window: window, look: .usual, model: model).sharp(other.isEmpty ? "sharp" : "name")
+    }
+
     /// Off: today's tabs. On in the settings, over them: the new page, and no sheet left. And back the same way.
     static func turn() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
@@ -133,7 +137,7 @@ enum VoyageProbe {
             try? FileManager.default.removeItem(at: folder)
         }
         #expect(!VoyageSwitch.shared.isOn)
-        try #require(await until(15) { object("overview.settings", in: window) != nil }, "today's page did not draw: \(known(window))")
+        try #require(await until(60) { object("overview.settings", in: window) != nil }, "today's page did not draw: \(known(window))")
         try await tap("overview.settings", in: window) { window.rootViewController?.presentedViewController != nil }
         try? await Task.sleep(for: .seconds(1))
         VoyageSwitch.shared.turn(true)
@@ -152,26 +156,37 @@ enum VoyageProbe {
 
     // MARK: Helpers
 
-    /// The window with the thread: Metal's own layer is not in UIKit's pictures, so it is drawn once more over them.
+    /// The window as one sees it. What the graphics chip draws is not in UIKit's pictures: so its layers are drawn once more, laid where the page has
+    /// them, and taken out again. Meanwhile the chip's own are hidden: now and then one of them was in the picture after all, a moment older, and the
+    /// thread was there twice (run 53244531517, 2 of 486 pictures).
     static func shot(_ window: UIWindow) async throws -> UIImage {
-        let machine = await SilkMachine.shared.value, threads = ScreenTree.views(in: window, of: SilkView.self).filter { $0.window != nil }
-        let format = UIGraphicsImageRendererFormat()
-        (format.scale, format.opaque) = (2, true)
-        return try UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            // The first one lies on top (`ScreenTree.views`).
-            guard let machine, let top = threads.first, window.rootViewController?.presentedViewController == nil else { return }
-            let size = top.bounds.size, screen = SilkScreen(width: size.width, height: size.height, scale: 2)
-            guard let drawn = try? SilkPictureTests.drawn(top.strands, screen, machine) else { return }
-            clear(drawn.bytes, Int(size.width * 2), Int(size.height * 2))?.draw(in: top.convert(top.bounds, to: window))
+        let machine = await SilkMachine.shared.value, format = UIGraphicsImageRendererFormat()
+        (format.scale, format.opaque) = (sharpness, true)
+        var laid: [UIView] = [], hidden: [UIView] = []
+        defer {
+            laid.forEach { $0.removeFromSuperview() }
+            hidden.forEach { $0.isHidden = false }
         }
-    }
-
-    private static func clear(_ bytes: [UInt8], _ width: Int, _ height: Int) -> UIImage? {
-        let form = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        guard let data = CGDataProvider(data: Data(bytes) as CFData), let colours = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: colours, bitmapInfo: form,
-                       provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent).map { UIImage(cgImage: $0) }
+        func lays(_ picture: UIImage?, for view: UIView) {
+            guard let around = view.superview, !view.isHidden else { return }
+            let copy = UIImageView(image: picture)
+            (copy.frame, copy.alpha) = (view.frame, view.alpha)
+            around.insertSubview(copy, aboveSubview: view)
+            view.isHidden = true
+            laid.append(copy)
+            hidden.append(view)
+        }
+        for silk in ScreenTree.views(in: window, of: SilkView.self) where silk.bounds.width > 0 {
+            guard let machine else { break }
+            let scene = silk.now
+            if let floor = silk.floor, floor.window != nil { lays(try SilkPictureTests.picture(scene, floor.bounds.size, isFloor: true, machine), for: floor) }
+            lays(try SilkPictureTests.picture(scene, silk.bounds.size, isAlone: silk.floor == nil, machine), for: silk)
+        }
+        for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) where live.earth.isLive {
+            guard let scene = live.earth.seen else { continue }
+            lays(live.earth.brush?.picture(scene).map { UIImage(cgImage: $0) }, for: live)
+        }
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     }
 
     static func tap(_ id: String, in window: UIWindow, until isDone: () -> Bool) async throws {

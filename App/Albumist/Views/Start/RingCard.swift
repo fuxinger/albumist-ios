@@ -126,6 +126,7 @@ struct SortedRing<Inside: View>: View {
     var fraction: Double?
     @ViewBuilder var inside: Inside
     @ScaledMetric(relativeTo: .title3) private var lineWidth: CGFloat = 6
+    @Environment(\.quietRows) private var isQuiet
 
     var body: some View {
         let width = min(lineWidth, 10)
@@ -134,7 +135,7 @@ struct SortedRing<Inside: View>: View {
             if let fraction {
                 let shown = OrganizationStatusResolver.Progress.shownShare(fraction)
                 RingShare(share: shown, lineWidth: width)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .stroke(isQuiet ? Color.primary : Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 Text(shown, format: .percent.precision(.fractionLength(0)))
                     .font(.caption.weight(.bold))
                     .monospacedDigit()

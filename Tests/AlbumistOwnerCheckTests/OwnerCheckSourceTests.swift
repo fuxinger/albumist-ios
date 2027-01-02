@@ -60,9 +60,13 @@ struct OwnerCheckSourceTests {
     /// The lines of „Neue Startseite (Test)“ (A299).
     static let newStart: Set<String> = [
         "Navigation.swift: case voyage(VoyageEntry)", "Navigation.swift: case .voyage(let entry): entry.destination",
+        "RootView.swift: case .loading where VoyageSwitch.shared.isOn:", "RootView.swift: VoyageWaits()",
         "RootView.swift: case .ready where VoyageSwitch.shared.isOn:", "RootView.swift: VoyageRoot()", "RootView.swift: .modifier(JourneyOverTheApp())",
         "SettingsView.swift: VoyageSection()",
-        "AppModel.swift: lines.append(VoyageSwitch.reportLine)",
+        "AppModel.swift: lines.append(VoyageSwitch.reportLine)", "AppModel.swift: VoyageKeptStore.forget()",
+        "SearchView.swift: if input.hasOwnField, let own = await model.voyageSearch(found, for: text) { (found, input.voyage) = (own.found, own) }",
+        "SearchView.swift: if input.hasOwnField { VoyageNothing(state: result.emptyState, text: answer.text) } else { emptyState }",
+        "SearchView.swift: if input.hasOwnField { VoyageHits(found: result, hits: input.voyage.hits) }", "SearchView.swift: var voyage = VoyageAnswer()"
     ]
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and

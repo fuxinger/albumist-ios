@@ -8,29 +8,42 @@ import AlbumistCore
 /// Spotlight and notifications open, „Rückgängig“ and the question about a rating.
 struct VoyageRoot: View {
     /// Where the photos come from; the tests give their own.
-    var photos: any CoverSource = ThumbnailCache.shared
+    private let photos: any CoverSource
     /// What stands in front in a photo; the tests give their own.
-    var front: VoyagePhotos.Finder = { await VoyagePhotoFront.found(in: $0) }
+    private let front: VoyageCut.Finder?
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
+    /// „Fetter Text“ in the iPhone's settings.
+    @Environment(\.legibilityWeight) private var weight
     @State private var navigator = Navigator()
-    @State private var backdrop = VoyageBackdrop()
+    @State private var width = 0.0
+    @State private var backdrop: VoyageBackdrop
+
+    init(photos: any CoverSource = ThumbnailCache.shared, front: VoyageCut.Finder? = nil) {
+        (self.photos, self.front) = (photos, front)
+        _backdrop = State(initialValue: VoyageBackdrop(photos: photos))
+    }
 
     var body: some View {
         // Read here, not in the sheet's binding (as in `MainTabs`).
-        let purchase = model.quickCreatePurchase
-        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)) }
+        let purchase = model.quickCreatePurchase, isStrong = VoyageType.draws(strong: weight == .bold)
+        // With the other letters every word on it is drawn and measured anew.
+        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)).id(isStrong) }
             .background(VoyageFootMeasure(backdrop: backdrop))
             .showsQuickCreateBanner()
             .environment(backdrop)
+            .environment(\.photoColumns, PhotoColumns(across: width))
+            .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
             .watchesTheNextTap()
+            .modifier(VoyageDusk())
             .onAppear { AppStateReporter.shared.shows(.suggestions) }
             // It counts as broken until it stood for a while (`VoyageSwitch`).
             .task {
                 VoyageSwitch.shared.begins()
                 try? await Task.sleep(for: .seconds(8))
                 VoyageSwitch.shared.stands()
+                Task.detached(priority: .utility) { VoyageKeptStore.tidies() }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { VoyageSwitch.shared.stands() } }
             .onChange(of: model.route, initial: true) { _, target in

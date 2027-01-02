@@ -5,7 +5,8 @@ import AlbumistMap
 import AlbumistTestSupport
 @testable import AlbumistVoyage
 
-/// The earth under the photo, and the thread that runs down to it while the photo is pulled up (A299).
+/// The earth under the photo, and the thread on it (A299).
+@Suite("The earth under the photo")
 struct VoyageGlobeTests {
     /// iPhone 18 Pro and iPhone SE.
     static let screens: [(size: SIMD2<Double>, sky: VoyageGlobe.Sky)] = [
@@ -21,8 +22,9 @@ struct VoyageGlobeTests {
             let globe = VoyageGlobe(showing: shown, width: screen.size.x, sky: screen.sky)
             let view = EarthView(middle: globe.middle, radius: globe.radius, centre: EarthView.Point(x: globe.centre.x, y: globe.centre.y))
             for place in Self.places {
-                let here = globe.sight(of: place), there = view.point(of: place)
+                let here = globe.sight(of: place), there = view.point(of: place), ball = globe.sight(on: VoyageGlobe.vector(place))
                 #expect(abs(here.x - there.point.x) < 1e-6 && abs(here.y - there.point.y) < 1e-6 && abs(here.front - there.front) < 1e-9)
+                #expect(here == ball)
             }
         }
     }
@@ -36,142 +38,161 @@ struct VoyageGlobeTests {
         }
     }
 
-    @Test func theThreadLeadsThroughTheLastTripsToTheNewest() throws {
-        let screen = Self.screens[0], newest = Self.places[0], places = Array(Self.places.dropLast(2)) + [newest]
-        let globe = VoyageGlobe(showing: newest, width: screen.size.x, sky: screen.sky), spot = globe.sight(of: newest)
-        let web = VoyageWeb(through: places), way = globe.way(of: try #require(web.thread.first)), end = try #require(way.points.last)
-        #expect(web.thread.count == 1 && hypot(end.x - spot.x, end.y - spot.y) < 0.01)
-        // It goes through every one of the last places, without a jump and without a corner.
-        for place in places.suffix(VoyageWeb.ways + 1) {
-            let sight = globe.sight(of: place)
-            #expect(way.points.contains { hypot($0.x - sight.x, $0.y - sight.y) < 0.01 }, "\(place)")
-        }
-        #expect(zip(way.points, way.points.dropFirst()).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 14 })
-        #expect(way.points.allSatisfy { hypot($0.x - globe.centre.x, $0.y - globe.centre.y) < globe.radius * 1.12 })
-        for thread in web.thread {
-            let steps = zip(thread, thread.dropFirst()).map { VoyageGlobe.unit($1.place - $0.place) }
-            #expect(zip(steps, steps.dropFirst()).allSatisfy { ($0 * $1).sum() > 0.35 })
+    /// Fuchs, 2 January 2027: „das Durcheinander des Fadens auf der Welt“. It is one quiet piece: out of the distance, over the trip before, to this one.
+    @Test func oneThreadComesFromTheTripBeforeToThisOne() throws {
+        let screen = Self.screens[0]
+        for number in 1..<Self.places.count {
+            let web = VoyageWeb(through: Self.places, at: number), here = VoyageGlobe.vector(Self.places[number]), end = try #require(web.comes.last)
+            #expect(web.here == here && VoyageGlobe.angle(end.place, here) < 1e-6 && end.alpha == 1, "trip \(number)")
+            #expect(web.goes.isEmpty == (number == Self.places.count - 1), "trip \(number) goes on to \(web.goes.count) points")
+            // Tied to the trip before it, and its other end is lost in the distance.
+            let before = VoyageGlobe.vector(Self.places[number - 1]), older = web.isTurned ? web.goes : web.comes
+            let near = older.map { VoyageGlobe.angle($0.place, before) }.min() ?? 9
+            #expect(near < 1e-6 && (web.comes.first?.alpha ?? 1) < 0.01 && (web.goes.last?.alpha ?? 0) < 0.01, "trip \(number)")
+            let thread = web.comes + web.goes.dropFirst(), steps = zip(thread, thread.dropFirst()).map { VoyageGlobe.unit($1.place - $0.place) }
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { ($0 * $1).sum() > 0.985 }, "trip \(number): a corner")
+            // Less than half a turn in all: so it cannot cross itself.
+            let turned = zip(steps, steps.dropFirst()).enumerated().reduce(0.0) { sum, pair in
+                let up = thread[pair.offset + 1].place, sense = (VoyageGlobe.cross(pair.element.0, pair.element.1) * up).sum()
+                return sum + asin(min(max(sense, -1), 1))
+            }
+            #expect(abs(turned) < 2.6, "trip \(number) turns by \(turned)")
+            let way = VoyageGlobe(showing: Self.places[number], width: screen.size.x, sky: screen.sky).way(of: web.comes).points
+            #expect(zip(way, way.dropFirst()).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 14 })
         }
     }
 
-    /// Fuchs 31.12.2026: the thread must not look untidy. One region is one stop, and only the last trips hang on the thread.
+    /// The silk from New York to Japan hangs in the air over the rim of the earth. Seen along its line its way down behind it is lost in the haze, else it
+    /// were a needle; seen from its side one sees it come down.
+    @Test func aBowOverTheRimIsNoNeedle() throws {
+        let trips = [(40.7, -74.0), (35.5, 138.8)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }, sky = Self.screens[0].sky
+        let globe = VoyageGlobe(showing: trips[1], width: 402, sky: sky), thread = VoyageWeb(through: trips, at: 1).comes
+        func way(down globe: VoyageGlobe) -> Double {
+            let points = globe.way(of: thread).points, top = points.indices.min { points[$0].y < points[$1].y } ?? 0
+            return points[..<top].map(\.alpha).max() ?? 0
+        }
+        #expect(way(down: globe) > 0.4, "from its side: \(way(down: globe))")
+        // Turned under it step by step it comes and goes softly.
+        var last = way(down: globe), least = last
+        for west in stride(from: 0.0, through: 14, by: 0.25) {
+            let now = way(down: globe.seen(east: -west))
+            #expect(abs(now - last) < 0.12, "\(west) degrees: from \(last) to \(now)")
+            (last, least) = (now, min(least, now))
+        }
+        #expect(least < 0.05, "from its end: \(least)")
+    }
+
+    /// Fuchs 31.12.2026: the thread must not look untidy. One region is one small light, the last ones shine most; the thread stays one.
     @Test func itStaysInOrderWithManyTrips() {
         let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5), tivoli = GeoCoordinate(latitude: 41.96, longitude: 12.8)
         let kyoto = GeoCoordinate(latitude: 35, longitude: 135.8)
         #expect(VoyageWeb(through: [rome, tivoli, kyoto]).stops.count == 2)
+        // Two trips to one region one after the other: the thread comes from the region before.
+        let home = VoyageWeb(through: [kyoto, tivoli, rome])
+        #expect(home.comes.contains { VoyageGlobe.angle($0.place, VoyageGlobe.vector(kyoto)) < 1e-6 })
         let many = VoyageWeb(through: (0..<200).map { GeoCoordinate(latitude: Double($0 * 37 % 110) - 50, longitude: Double($0 * 53 % 340) - 170) })
-        #expect(many.thread.count == 1 && many.stops.count > 100 && many.thread[0].count < 2_000)
-        // There and back lie side by side, not on each other.
-        let back = VoyageWeb(through: [rome, kyoto, tivoli]).thread[0], middle = back[back.count / 4].place
-        #expect(back.suffix(back.count / 2).allSatisfy { VoyageGlobe.angle($0.place, middle) > 0.08 })
+        #expect(many.comes.count < 1_000 && many.goes.isEmpty && many.stops.count > 100)
+        let lights = many.stops.map(\.light)
+        #expect(lights.allSatisfy { $0 >= 0.3 && $0 <= 1 } && lights[0] > 0.7 && lights[0] > lights[20] && lights[60] < 0.4)
+        // Seen from over the newest one only those on this side of the earth shine.
+        let globe = VoyageGlobe(showing: rome, width: 402, sky: Self.screens[0].sky), seen = globe.lights(of: many)
+        #expect(seen.count < many.stops.count && seen.allSatisfy { $0.sight.front > 0.05 })
     }
 
     /// Under the finger the ground goes along, however far it turns, also over the date line.
     @Test func itTurnsWithTheFinger() {
         let sky = Self.screens[0].sky
         for place in Self.places.prefix(3) {
-            let globe = VoyageGlobe(showing: place, width: 402, sky: sky), before = globe.sight(of: place), after = globe.turned(by: 60).sight(of: place)
+            let globe = VoyageGlobe(showing: place, width: 402, sky: sky), before = globe.sight(of: place)
+            let after = globe.seen(east: -globe.degrees(for: 60)).sight(of: place)
             #expect(after.x > before.x + 25 && after.x < before.x + 75, "\(place): \(after.x - before.x)")
-            var turning = globe
-            for _ in 0..<500 { turning = turning.turned(by: -37) }
-            #expect(abs(turning.middle.longitude) <= 180 && turning.middle.latitude == globe.middle.latitude)
+            let far = globe.seen(east: 500 * globe.degrees(for: 37))
+            #expect(abs(far.middle.longitude) <= 180 && far.middle.latitude == globe.middle.latitude && far.radius == globe.radius)
+            let round = globe.seen(east: 360).sight(of: place)
+            #expect(hypot(round.x - before.x, round.y - before.y) < 1e-6)
         }
         let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: sky), place = Self.places[1]
         #expect(abs(globe.seen(from: 86).sight(of: place).y - globe.sight(of: place).y + 86) < 1e-9)
     }
 
+    /// It turns from the newest trip to the one whose photo is pulled up, the short way round.
+    @Test func itTurnsToAnotherTrip() {
+        let sky = Self.screens[0].sky, from = VoyageGlobe(showing: Self.places[0], width: 402, sky: sky)
+        for place in Self.places {
+            let other = VoyageGlobe(showing: place, width: 402, sky: sky), there = from.turned(to: other, 1).sight(of: place), aim = other.sight(of: place)
+            #expect(hypot(there.x - aim.x, there.y - aim.y) < 1e-6 && from.turned(to: other, 0) == from, "\(place)")
+            let ways = (0...50).map { from.turned(to: other, Double($0) / 50).middle.longitude }
+            #expect(zip(ways, ways.dropFirst()).allSatisfy { abs(remainder($0 - $1, 360)) <= 180.0 / 50 + 1e-6 })
+        }
+    }
+
+    /// Pulled up half way the photo's place is there, wherever it stood before: the thread comes straight down to it (before, it left the screen at its
+    /// side, for Japan was still behind the earth).
+    @Test func halfPulledUpThePlaceIsInSight() {
+        for screen in Self.screens {
+            let globes = Self.places.map { VoyageGlobe(showing: $0, width: screen.size.x, sky: screen.sky) }
+            for (place, aim) in zip(Self.places, globes) {
+                let end = aim.sight(of: place)
+                for from in globes {
+                    let low = aim.risen(from: from, 0, away: -16), high = aim.risen(from: from, 1, away: -16), there = high.sight(of: place)
+                    #expect(low == from.seen(east: -16).wider(VoyageGlobe.near(0)))
+                    #expect(hypot(there.x - end.x, there.y - end.y) < 1e-6 && high.radius == aim.radius)
+                    for share in [0.5, 0.6, 0.8] {
+                        let sight = aim.risen(from: from, share, away: -16).sight(of: place)
+                        #expect(sight.front > 0.2 && sight.x > 10 && sight.x < screen.size.x - 10, "\(place) at \(share): \(sight), \(end)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// Turned, the silk keeps its fibres: each point of it is the same one, so it does not glitter.
+    @Test func turnedItIsTheSameSilk() {
+        let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: Self.screens[0].sky), thread = VoyageWeb(through: Self.places, at: 2).comes
+        let one = globe.way(of: thread).points, other = globe.seen(east: 40).way(of: thread).points
+        #expect(one.count == other.count && zip(one, other).allSatisfy { $0.turn == $1.turn })
+        #expect(one.contains { $0.alpha == 0 } && one.contains { $0.alpha == 1 }, "part of it lies behind the earth")
+        #expect(zip(one, one.dropFirst()).allSatisfy { $0.turn < $1.turn })
+    }
+
     @Test func fewOrNoTripsAreNoFault() {
-        let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5)
-        #expect(VoyageWeb(through: []).thread.isEmpty && VoyageWeb(through: [rome]).thread.isEmpty && VoyageWeb(through: [rome, rome]).thread.isEmpty)
-        #expect(VoyageWeb(through: [rome]).stops.count == 1)
+        let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5), none = VoyageWeb(through: [])
+        #expect(none.comes.isEmpty && none.goes.isEmpty && none.here == nil && none.stops.isEmpty)
+        // The first trip of all: the thread comes out of the distance.
+        for places in [[rome], [rome, rome], [nil, rome, nil]] {
+            let web = VoyageWeb(through: places)
+            #expect(web.here == VoyageGlobe.vector(rome) && web.comes.count > 20 && web.goes.isEmpty && web.stops.count == 1)
+            #expect((web.comes.first?.alpha ?? 1) < 0.01 && web.comes.last?.alpha == 1)
+        }
         #expect(VoyageWeb(through: [GeoCoordinate(latitude: .nan, longitude: 0), rome]).stops.count == 1)
-        // Opposite each other: no way is the shortest, so none is drawn.
-        #expect(VoyageWeb(through: [GeoCoordinate(latitude: 10, longitude: 10), GeoCoordinate(latitude: -10, longitude: -170)]).thread.isEmpty)
+        // Nobody knows where this one was: it has no thread there, and no other place stands in for it.
+        let unknown = VoyageWeb(through: [rome, nil], at: 1)
+        #expect(unknown.here == nil && unknown.comes.isEmpty && unknown.stops.count == 1 && VoyageWeb(through: [rome], at: -1).here == nil)
+        // Opposite each other no way is the shortest: it comes out of the distance instead. At a pole there is no west.
+        let far = VoyageWeb(through: [GeoCoordinate(latitude: 10, longitude: 10), GeoCoordinate(latitude: -10, longitude: -170)])
+        let pole = VoyageWeb(through: [GeoCoordinate(latitude: 90, longitude: 0)])
+        #expect(far.comes.count > 20 && (pole.comes + far.comes).allSatisfy { point in
+            abs((point.place * point.place).sum() - 1) < 1e-6 && point.along.isFinite
+        })
         #expect(VoyageGlobe(showing: nil, width: 402, sky: Self.screens[0].sky).middle.latitude > 0)
+    }
+
+    /// Under the finger lies the place one thinks it does, and it can be laid there.
+    @Test func aPlaceIsFoundWhereItLies() throws {
+        let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: Self.screens[0].sky)
+        for (x, y) in [(200.0, 300.0), (40, 420), (360, 380), (201, 160)] {
+            let spot = SIMD2(x, y), place = try #require(globe.place(at: spot)), sight = globe.sight(on: place)
+            #expect(hypot(sight.x - x, sight.y - y) < 1e-6 && sight.front > 0)
+            let other = SIMD2(x * 0.9 + 20, y + 15), middle = try #require(globe.middle(with: place, at: other))
+            let moved = VoyageGlobe(middle: middle, radius: globe.radius, centre: globe.centre).sight(on: place)
+            #expect(hypot(moved.x - other.x, moved.y - other.y) < 1e-6, "\(spot) to \(other): \(moved)")
+        }
+        #expect(globe.place(at: SIMD2(200, 20)) == nil && globe.middle(with: SIMD3(0, 0, 1), at: SIMD2(200, 20)) == nil)
     }
 }
 
-struct VoyageFallTests {
-    private struct Scene {
-        let room: VoyageRoom
-        let rest: VoyageRest
-        let spot: SIMD2<Double>
-        let height: Double
-
-        init(_ screen: Int, trip: UInt64, faces: [SIMD3<Double>] = []) {
-            let one = VoyageGlobeTests.screens[screen], place = VoyageGlobeTests.places[Int(trip % 8)]
-            room = VoyageThreadTests.rooms[screen]
-            rest = VoyageThreadTests.rest(trip, free: true, faces: faces, in: room)
-            let sight = VoyageGlobe(showing: place, width: one.size.x, sky: one.sky).sight(of: place)
-            (spot, height) = (SIMD2(sight.x, sight.y), one.size.y)
-        }
-
-        func threads(_ share: Double) throws -> (free: SilkWay, fall: SilkWay?) {
-            let rise = VoyageRise(height: height, way: height * share), page = VoyageThread.Page(number: 7, rest: rest)
-            let free = try #require(VoyageThread.pieces(of: [page], at: 7, VoyageSway(), rise, in: room).first).way
-            return (free, VoyageFall.way(from: free, number: 7, to: SIMD2(spot.x, rise.onEarth(spot.y)), rise, in: room))
-        }
-    }
-
-    /// At rest nothing falls: the start page is as it was.
-    @Test func atRestThereIsNone() throws {
-        let scene = Scene(0, trip: 5), page = VoyageThread.Page(number: 7, rest: scene.rest)
-        let threads = try scene.threads(0)
-        #expect(threads.fall == nil)
-        #expect(threads.free == VoyageThread.pieces(of: [page], at: 7, VoyageSway(), in: scene.room).first?.way)
-    }
-
-    /// One thread: the fall goes on where the free end is, and it arrives at the trip's place on the earth.
-    @Test(arguments: [0, 1]) func itHangsOnTheFreeEndAndArrives(screen: Int) throws {
-        for trip in UInt64(1)...24 {
-            let scene = Scene(screen, trip: trip, faces: trip.isMultiple(of: 3) ? [SIMD3(150, 250, 60)] : [])
-            for step in 1...50 {
-                let share = Double(step) / 50, threads = try scene.threads(share)
-                #expect(threads.fall != nil || share < 0.17)
-                guard let fall = threads.fall else { continue }
-                let end = try #require(threads.free.points.last), before = threads.free.points[threads.free.points.count - 3]
-                let start = fall.points[0], next = fall.points[2]
-                #expect(hypot(end.x - start.x, end.y - start.y) < 1e-6 && abs(end.alpha - start.alpha) < 0.2)
-                #expect(share < 0.32 || abs(end.width - start.width) < 0.3, "trip \(trip) at \(share): \(end.width), then \(start.width)")
-                let one = atan2(end.y - before.y, end.x - before.x), other = atan2(next.y - start.y, next.x - start.x)
-                #expect(abs(remainder(one - other, 2 * .pi)) < 0.35, "a corner, trip \(trip) at \(share): \(one), \(other)")
-                #expect(fall.points.count == VoyageFall.points)
-            }
-            let up = try #require(try scene.threads(1).fall?.points.last)
-            #expect(hypot(up.x - scene.spot.x, up.y - scene.spot.y) < 1e-6 && up.alpha == 1 && up.width > 2.5)
-        }
-    }
-
-    /// Pulled up evenly nothing jumps and nothing folds.
-    @Test(arguments: [0, 1]) func itMovesSmoothly(screen: Int) throws {
-        for trip in UInt64(1)...24 {
-            let scene = Scene(screen, trip: trip)
-            var last: (free: SilkWay, fall: SilkWay?)?
-            for step in 0...200 {
-                let share = Double(step) / 200, now = try scene.threads(share)
-                if let last {
-                    let far = zip(last.free.points, now.free.points).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
-                    #expect(far < scene.height * 0.035, "trip \(trip) at \(share): \(far)")
-                    let grew = abs((last.fall?.points.filter { $0.alpha > 0.5 }.count ?? 0) - (now.fall?.points.filter { $0.alpha > 0.5 }.count ?? 0))
-                    #expect(grew < 12, "trip \(trip) at \(share): \(grew) points at once")
-                }
-                last = now
-                for way in [now.free, now.fall].compactMap({ $0 }) {
-                    let turns = zip(zip(way.points, way.points.dropFirst()).map { atan2($1.y - $0.y, $1.x - $0.x) }, 0...).map(\.0)
-                    let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
-                    #expect(sharpest < 0.5, "a fold, trip \(trip) at \(share): \(sharpest)")
-                }
-            }
-        }
-    }
-
-    /// From an older photo it comes out of the dark.
-    @Test func fromAnOlderPhotoItComesOutOfTheDark() throws {
-        let scene = Scene(0, trip: 3), rise = VoyageRise(height: 874, way: 700)
-        let way = try #require(VoyageFall.way(from: nil, number: 7, to: SIMD2(scene.spot.x, rise.onEarth(scene.spot.y)), rise, in: scene.room))
-        #expect(way.points[0].alpha == 0 && way.points[VoyageFall.points / 2].alpha > 0.9)
-    }
-
+/// The page with the photo and the one with the earth.
+struct VoyageRiseTests {
     @Test func thePageRestsAtThePhotoOrAtTheEarth() {
         func rest(_ aim: Double, from: Double) -> Double { VoyageRise.rest(at: aim, from: from, height: 874) }
         #expect(rest(120, from: 0) == 0 && rest(200, from: 0) == 874 && rest(-40, from: 0) == 0)
@@ -181,6 +202,18 @@ struct VoyageFallTests {
         #expect(VoyageRise.rest(at: 30, from: 0, height: 0) == 30)
         let rise = VoyageRise(height: 874, way: 874)
         #expect(rise.share == 1 && rise.onEarth(320) == 320 && VoyageRise(height: 874, way: 900).onEarth(320) == 294)
+    }
+
+    /// On the small iPhone its blue edge ran through the button under the photo (Mac pictures of 2 January 2027).
+    @Test func underThePhotoTheEarthStandsBehindNoButton() {
+        // SE, 13 mini, 17e, 18 Pro, 18 Pro Max, and the SE with everything shown larger: size, where the clock's row ends, the bar at the foot.
+        for (size, clock, bar) in [(CGSize(width: 375, height: 667), 20.0, 0.0), (CGSize(width: 375, height: 812), 50, 34),
+                                   (CGSize(width: 390, height: 844), 47, 34), (CGSize(width: 402, height: 874), 62, 34),
+                                   (CGSize(width: 440, height: 956), 62, 34), (CGSize(width: 320, height: 568), 20, 0)] {
+            let plan = VoyagePlan(VoyageScreen(size: size, top: clock + 54, foot: bar), letters: 90), sky = VoyageGlobe.Sky(top: clock, height: size.height)
+            let rim = VoyageRise(height: size.height, rim: sky.rim).onEarth(sky.rim)
+            #expect(abs(rim - (size.height - 22)) < 1e-9 && rim > plan.end + 12, "\(size): the earth at \(rim), the button down to \(plan.end)")
+        }
     }
 }
 
@@ -211,8 +244,35 @@ struct VoyageLineTests {
         #expect(tight.count == loose.count && tight.allSatisfy { abs($0.y - 14) < 1e-9 })
         #expect((tight.first?.x ?? 0) < 0 && (tight.last?.x ?? 0) > width && zip(tight, tight.dropFirst()).allSatisfy { $0.x < $1.x })
         let lowest = loose.map(\.y).max() ?? 0
-        #expect(abs(lowest - 14 - VoyageLine.depth) < 2 && loose.allSatisfy { $0.y > 13 })
-        // Under the prompt's end it is back at the line.
-        #expect(loose.last.map { abs($0.y - 14) < 0.5 } == true)
+        let highest = loose.map(\.y).min() ?? 0, turned = zip(tight, loose).map { abs($0.turn - $1.turn) }.max() ?? 0
+        #expect(abs(lowest - 14 - 0.93 * VoyageLine.depth) < 1, "it hangs down to \(lowest)")
+        #expect(highest > 13, "its highest point is \(highest)")
+        // Its fibres stay where they are on it, and it hangs to both edges.
+        #expect(turned < 0.02, "its fibres turn by \(turned)")
+        #expect([loose[0], loose[loose.count - 1]].allSatisfy { abs($0.y - 14) < 1 })
     }
+
+    @Test func theLightRunsAlongIt() {
+        let line = VoyageLine(width: 402, line: 14), still = line.light(nil), places = stride(from: 0, through: 1, by: 0.1).map { line.light($0).place.x }
+        #expect(still.place.y == 14 && zip(places, places.dropFirst()).allSatisfy { $0 <= $1 } && places[10] > 360 && line.light(0.4).lamp > still.lamp)
+    }
+
+    /// A light runs along it when it is pulled tight, when something was found, and now and then while it hangs: it comes and goes without a jump.
+    @Test func somethingFoundSendsALightAlongIt() {
+        #expect(VoyageLine.glow(tight: nil).runs.isEmpty && VoyageLine.glow(tight: VoyageLine.tightAfter).runs.isEmpty)
+        #expect(VoyageLine.glow(tight: 1).much > VoyageLine.glow(tight: nil).much)
+        for long in [VoyageLine.finds, VoyageBreath.runs] {
+            let runs = (0...400).map { step -> SilkGlow.Run? in
+                let now = Double(step) / 400 * long * 1.01
+                return (long == VoyageLine.finds ? VoyageLine.glow(tight: 1, found: now) : VoyageLine.glow(tight: nil, rests: now)).runs.first
+            }
+            let strengths = runs.map { $0?.strength ?? 0 }, places = runs.compactMap { $0?.at }
+            #expect(strengths[0] == 0 && strengths[400] == 0 && (strengths.max() ?? 0) > 0.75)
+            #expect(zip(strengths, strengths.dropFirst()).allSatisfy { abs($0 - $1) < 0.05 } && zip(places, places.dropFirst()).allSatisfy { $0 < $1 })
+        }
+    }
+}
+
+private extension VoyageGlobe {
+    func sight(of place: GeoCoordinate) -> Sight { sight(on: Self.vector(place)) }
 }

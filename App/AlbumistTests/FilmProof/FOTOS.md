@@ -53,3 +53,19 @@ sind die vier freien Fotos unten von Wikimedia Commons (CC0), höchstens 900 Pix
 | asciano.jpg | Asciano (Streiflicht) | Tuscany (34445300666).jpg | Lucía García González | CC0 | https://commons.wikimedia.org/wiki/File:Tuscany_(34445300666).jpg |
 | pienza.jpg | Pienza, zweites Foto (Val d'Orcia bei Pienza) | Dry and Desolate (Unsplash).jpg | Cristina Gottardi cristina_gottardi | CC0 | https://commons.wikimedia.org/wiki/File:Dry_and_Desolate_(Unsplash).jpg |
 | monticchiello.jpg | Monticchiello (Streiflicht; Val d'Orcia bei Pienza, Ausschnitt ohne das Bauernhaus) | Layers Of Light (182268107).jpeg | Fabrizio Lunardi | CC0 | https://commons.wikimedia.org/wiki/File:Layers_Of_Light_(182268107).jpeg |
+
+## Startseite „Eine Reise durch deine Reisen“ (1.1.2027)
+
+Sieben freie Fotos öffentlicher Orte aus der Sammlung „Public Domain 12M“ (PD12M, Spawning; die Bilder dort stammen aus freien
+Sammlungen wie Wikimedia Commons), alle unter CC0 1.0. Im Hochformat eines iPhones ausgeschnitten, 804 × 1748 Pixel, ohne Metadaten neu
+gespeichert. Die Namen und Tage der Reisen dazu (`VoyageProbe.trips`) sind Testdaten.
+
+| Datei | Zu sehen | Kennung bei PD12M | Lizenz |
+|---|---|---|---|
+| start-rom.jpg | Rom, Petersdom und Tiber am Abend | 301ef322-75bd-547e-bf0a-aae8a6a32ba5 | CC0 |
+| start-island.jpg | Island, Seljalandsfoss | e2e6fd1d-5e5d-57d3-8107-36e26d6ffb6a | CC0 |
+| start-lissabon.jpg | Lissabon, Standseilbahn | b2aafd10-0458-5fee-ae51-6f40b2397c1a | CC0 |
+| start-japan.jpg | Japan, Pagode vor dem Fuji | a660c003-8050-5565-b533-2c4999b0f4bf | CC0 |
+| start-kopenhagen.jpg | Kopenhagen, Nyhavn | 2765444e-7a58-58a6-b42f-1152709527e7 | CC0 |
+| start-newyork.jpg | New York, Empire State Building | 84228ad9-e0f8-5554-8639-955338de46e8 | CC0 |
+| start-paris.jpg | Paris, Eiffelturm am Abend | 27ba0e88-9a56-5282-8a45-f703895c06f1 | CC0 |

@@ -38,8 +38,8 @@ struct VoyageTale: Hashable, Sendable {
     /// Whoever comes to a place more often than this lives with it: that is no return.
     static let often = 5
     static let calm = 2
-    static let quick = 8
-    static let late = 5
+    static let quick = 6
+    static let late = 4
 
     /// - Parameters:
     ///   - photos: the good ones of all trips, in any order; screens and papers are left out before.
@@ -125,7 +125,7 @@ struct VoyageTale: Hashable, Sendable {
         VoyageTale(parts: parts.filter { if case .quick = $0 { false } else { true } })
     }
 
-    private init(parts: [Part]) { self.parts = parts }
+    init(parts: [Part]) { self.parts = parts }
 
     private struct Pair {
         var old: Photo

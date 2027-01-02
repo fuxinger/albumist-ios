@@ -141,6 +141,7 @@ extension VoyageProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
         givesFilms(model)
+        givesTiles(model, of: seven, to: "paris", from: ["start-paris", "paris"])
         SilkView.isTurnedByHand = true
         let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
         defer { closes(window, folder) }

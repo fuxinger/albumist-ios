@@ -102,14 +102,18 @@ extension VoyageProbe {
         return model
     }
 
-    /// The search's tiles show photos, as on an iPhone: parts of each trip's own one. A test's library has none in Photos.
-    static func givesTiles(_ model: AppModel, of trips: [String: Trip] = trips) {
+    /// The search's tiles show photos, as on an iPhone: parts of each trip's own one for „Zeig mir Meer“, or of `photos` for the trip to one place. A
+    /// test's library has none in Photos.
+    static func givesTiles(_ model: AppModel, of trips: [String: Trip] = trips, to place: String? = nil, from photos: [String] = []) {
         var drawn: [String: UIImage] = [:]
-        for (number, fact) in model.facts.enumerated() where fact.categories["nature.sea"] != nil {
-            guard let name = trip(of: fact.id, in: trips)?.photo, let photo = drawn[name] ?? FilmProofTests.photo(named: name) else { continue }
+        let asked = model.facts.filter { fact in place.map { fact.id.rawValue.contains("-\($0)-") } ?? (fact.categories["nature.sea"] != nil) }
+        for (number, fact) in asked.enumerated() {
+            let own = photos.isEmpty ? trip(of: fact.id, in: trips)?.photo : photos[number % photos.count]
+            guard let name = own, let photo = drawn[name] ?? FilmProofTests.photo(named: name) else { continue }
             drawn[name] = photo
             // Always another part of it, half as large or more.
-            let chance = { (by: Double) in (Double(number) * by).truncatingRemainder(dividingBy: 1) }, wide = photo.size.width * (0.45 + 0.5 * chance(0.618))
+            let chance = { (by: Double) in (Double(number + 2) * by).truncatingRemainder(dividingBy: 1) }
+            let wide = min(photo.size.width, photo.size.height) * (0.45 + 0.5 * chance(0.618))
             let corner = CGPoint(x: (photo.size.width - wide) * chance(0.381), y: (photo.size.height - wide) * (0.12 + 0.6 * chance(0.754)))
             let scale = 330 / wide, format = UIGraphicsImageRendererFormat()
             (format.scale, format.opaque) = (1, true)

@@ -105,7 +105,8 @@ final class VoyageStrip {
 
     private func arrives(at number: Int) {
         guard pages.indices.contains(number), pages[number].photo != nil || pages[number].isBare else { return }
-        arrival = Arrival(page: number, isLate: false)
+        // The thread runs in once the launch screen's light is nearly out.
+        arrival = Arrival(page: number, time: -0.6 * VoyageDusk.left, isLate: false)
         moves()
     }
 

@@ -45,6 +45,9 @@ struct VoyageArrival: Hashable, Sendable {
     func lens(in room: VoyageRoom) -> VoyageLens {
         VoyageLens(scale: pow(Self.far, 1 - near), centre: SIMD2(room.width * 0.8, room.height * 0.42))
     }
+
+    /// So much of the thread one sees before the photo begins, as far away as it lies at first.
+    static func lead(in room: VoyageRoom) -> Double { room.width * 0.8 * (1 - far) / far + 12 }
 }
 
 extension VoyageRow {

@@ -120,9 +120,6 @@ struct VoyageRest: Hashable, Sendable {
         return Passing(points: fine, behind: isBehind ? judge.behind(fine) : 0..<0, cost: found.cost)
     }
 
-    /// Its last point while only so much of it has come.
-    func last(grown: Double) -> Int { grown < 1 ? max(Int(Double(points.count - 1) * max(grown, 0)), 0) : points.count - 1 }
-
     /// As wide as it is at either seam, and finer between them: there it lies deeper in the photo.
     private static func silk(_ way: Passing, from: VoyageSeam, until: VoyageSeam) -> [SilkPoint] {
         let last = Double(max(way.points.count - 1, 1))

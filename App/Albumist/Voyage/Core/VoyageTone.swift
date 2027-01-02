@@ -9,7 +9,7 @@ struct VoyageTone: Hashable, Sendable {
     var contrast = 1.1
     var colour = 0.92
     /// A little cooler, as at dusk.
-    var tint = SIMD3<Double>(0.97, 0.99, 1.03)
+    var tint = SIMD3<Double>(97, 99, 103) / 100
 
     /// How bright a point is once it is toned, from its light in red, green and blue: the same sum as in `VoyageLightShader`.
     func light(_ point: SIMD3<Double>) -> Double {

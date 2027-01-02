@@ -48,6 +48,8 @@ final class VoyageEarth {
     private(set) var small: UIImage?
     /// Its own layer shows it: the still picture is not seen.
     private(set) var isLive = false
+    /// The page has left its photo: only then its shape stands in for it, while it is not drawn yet.
+    private(set) var isPulled = false
     /// 0: it lies over the words, which are there. 1: it is in the hand, and they are gone.
     private(set) var alone = 0.0
     /// The trip whose photo one sees; nil: the newest.
@@ -128,6 +130,7 @@ final class VoyageEarth {
     func rises(to share: Double) {
         guard share != self.share else { return }
         self.share = share
+        if isPulled != (share > 0) { isPulled = share > 0 }
         if share > 0 {
             wakes()
             // The page goes back to its photo: the earth leaves the hand with it.

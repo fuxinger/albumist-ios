@@ -82,7 +82,7 @@ struct VoyageBelow: View {
 
     @ViewBuilder
     private var ball: some View {
-        if earth.still == nil { shape }
+        if earth.still == nil, earth.isPulled { shape }
         ZStack {
             if let still = earth.still {
                 Image(uiImage: still)

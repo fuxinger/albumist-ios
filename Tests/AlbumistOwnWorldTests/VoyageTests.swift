@@ -222,6 +222,13 @@ struct VoyageRootSourceTests {
         }
     }
 
+    /// After the first opening a dark arc stood at the photo's foot until the earth was drawn (film 53286833904).
+    @Test func noDarkShapeStandsAtThePhotosFoot() throws {
+        let below = try AppSource.read("App/Albumist/Voyage/Start/VoyageBelow.swift"), earth = try AppSource.read("App/Albumist/Voyage/Start/VoyageEarth.swift")
+        #expect(below.contains("if earth.still == nil, earth.isPulled { shape }"), "it stands in for the earth only once the page is pulled up")
+        #expect(earth.contains("if isPulled != (share > 0) { isPulled = share > 0 }"))
+    }
+
     @Test func aNoteAtTheFootMovesOnlyTheWords() {
         let bare = VoyageScreen(size: CGSize(width: 402, height: 874), top: 116, foot: 34)
         #expect(!VoyageScreen().isMeasured && VoyageScreen().measured(bare) == bare)

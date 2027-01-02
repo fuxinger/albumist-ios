@@ -17,13 +17,14 @@ struct VoyageHit: Identifiable, Equatable {
 /// search closes, and the thread fetches the trip (`VoyageStart`).
 struct VoyageHits: View {
     var found: SearchResult
+    /// The trips those photos are from (`AppModel.voyageSearch`).
+    var hits: [VoyageHit]
     @Environment(AppModel.self) private var model
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(VoyageBackdrop.self) private var backdrop: VoyageBackdrop?
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .title3) private var letters: CGFloat = 19
     @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 58
-    @State private var hits: [VoyageHit] = []
     @State private var showsAll = false
     /// So many at first.
     private static let first = 5
@@ -40,12 +41,7 @@ struct VoyageHits: View {
         .padding(.bottom, hits.isEmpty ? 0 : 14)
         .animation(.smooth(duration: 0.35), value: hits)
         .animation(.smooth(duration: 0.35), value: showsAll)
-        .task(id: found.ids) {
-            let now = await model.voyageHits(found)
-            guard !Task.isCancelled else { return }
-            if now.map(\.id) != hits.map(\.id) { showsAll = false }
-            hits = now
-        }
+        .onChange(of: hits.map(\.id)) { showsAll = false }
     }
 
     private func row(_ hit: VoyageHit) -> some View {

@@ -145,7 +145,7 @@ struct VoyagePageView: View {
             if hidesPreview {
                 HiddenCoverPreview().background(.black).modifier(VoyageMelts(height: plan.height))
             } else if case .colours(let colours)? = shown {
-                VoyageGround(colours: colours).modifier(VoyageMelts(height: plan.height))
+                VoyageTint(colours: colours).modifier(VoyageMelts(height: plan.height))
             } else if case .photo(let photo)? = shown, let picture = photo.cut.picture {
                 VoyagePlainPhoto(picture: picture, part: photo.cut.found.part(photo.cut.window), size: screen.size)
                     .modifier(VoyageMelts(height: plan.height))
@@ -202,7 +202,7 @@ private struct VoyageMelts: ViewModifier {
 }
 
 /// No sharp photo is on this iPhone: a calm dark ground in its colours.
-private struct VoyageGround: View {
+private struct VoyageTint: View {
     var colours: [Color]
 
     var body: some View {

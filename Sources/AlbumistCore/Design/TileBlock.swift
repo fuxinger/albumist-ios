@@ -34,3 +34,18 @@ public struct TileBlock: Equatable, Sendable {
         }
     }
 }
+
+/// Square photos from one edge of the screen to the other, as Fotos lays them: how many stand beside each other, and how large each of them is.
+public struct PhotoColumns: Equatable, Sendable {
+    public var count: Int
+    public var side: Double
+    /// Between two photos.
+    public static let gap = 2.0
+
+    /// - Parameter width: of the screen; three columns on every iPhone held upright, more on a wider one. nil: it is not known yet.
+    public init?(across width: Double) {
+        guard width > 0 else { return nil }
+        count = max(3, Int((width / 150).rounded()))
+        side = (width - Self.gap * Double(count - 1)) / Double(count)
+    }
+}

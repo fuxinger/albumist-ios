@@ -15,6 +15,7 @@ struct VoyageRoot: View {
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
     @State private var navigator = Navigator()
+    @State private var width = 0.0
     @State private var backdrop: VoyageBackdrop
 
     init(photos: any CoverSource = ThumbnailCache.shared, front: VoyageCut.Finder? = nil) {
@@ -29,6 +30,8 @@ struct VoyageRoot: View {
             .background(VoyageFootMeasure(backdrop: backdrop))
             .showsQuickCreateBanner()
             .environment(backdrop)
+            .environment(\.photoColumns, PhotoColumns(across: width))
+            .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
             .watchesTheNextTap()
             .modifier(VoyageDusk())
             .onAppear { AppStateReporter.shared.shows(.suggestions) }

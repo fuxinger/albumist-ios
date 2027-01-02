@@ -50,7 +50,21 @@ struct VoyageLine: Hashable, Sendable {
         })
     }
 
-    /// The light: it runs along the thread while that tightens, and is brighter there.
+    /// So long a light runs along it when something was found: it sets out as the hits come.
+    static let finds = 1.3
+
+    /// Its own light, and what runs along it. `tight`: seconds since the finger came, nil: it hangs loose; `found`: since something was found; `rests`:
+    /// since a light set out along the loose thread, as on the start page (`VoyageBreath`).
+    static func glow(tight: Double?, found: Double? = nil, rests: Double? = nil) -> SilkGlow {
+        var made = SilkGlow(much: tight == nil ? 1 : 1.25)
+        for (share, strength) in [(tight.map { $0 / 0.9 }, 0.7), (found.map { $0 / finds }, 1), (rests.map { $0 / VoyageBreath.runs }, 0.8)] {
+            guard let share, share > 0, share < 1 else { continue }
+            made.runs.append(.init(at: share, strength: strength * VoyageGlobe.smooth(share, 0, 0.1) * (1 - VoyageGlobe.smooth(share, 0.9, 1))))
+        }
+        return made
+    }
+
+    /// The light that falls on it: it runs along the thread while that tightens, and is brighter there.
     func light(_ seconds: Double?) -> SilkLight {
         guard let seconds else { return SilkLight(around: 0.72, lamp: 0.8, place: SIMD2(0.57 * width, line), reach: 130) }
         return SilkLight(around: 0.72, lamp: 1.5, place: SIMD2(width * (0.1 + 0.85 * min(max(seconds / 0.9, 0), 1)), line), reach: 90)

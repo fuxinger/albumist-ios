@@ -54,9 +54,19 @@ extension AppModel {
         return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
     }
 
-    /// The search on the thread (`VoyageSearch`): a word that is none yet is searched as the library knows it, and of all it can become the first
-    /// one is taken that leads to a trip: „Ba“ is Barcelona, not the trees at home.
-    func voyageSearch(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
+    /// The search on the thread (`VoyageSearch`), and the trips it found something in, worked out before any of it is shown: so the photos do not
+    /// move down once more as their trips come.
+    func voyageSearch(_ found: SearchResult, for text: String, in input: SearchInput) async -> SearchResult {
+        let made = await voyageSearch(found, for: text), hits = await voyageHits(made.found)
+        guard !Task.isCancelled else { return made.found }
+        (input.ask, input.hits) = (made.ask, hits)
+        input.finds = made.found.ids.isEmpty ? nil : made.found.ids.hashValue
+        return made.found
+    }
+
+    /// A word that is none yet is searched as the library knows it, and of all it can become the first one is taken that leads to a trip: „Ba“ is
+    /// Barcelona, not the trees at home.
+    private func voyageSearch(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
         let asks = VoyageAsk.all(found, beside: await searchSuggestions(for: text, limit: 40), for: text)
         guard let first = asks.first else { return (found, nil) }
         let trips = voyageTrips.map(\.assetIDs)
@@ -75,7 +85,7 @@ extension AppModel {
     }
 
     /// The trips in which a search found something (`VoyageOrder.found`), worked out off the main thread.
-    func voyageHits(_ found: SearchResult) async -> [VoyageHit] {
+    private func voyageHits(_ found: SearchResult) async -> [VoyageHit] {
         guard !found.ids.isEmpty else { return [] }
         let removed = removedFromProposals, all = voyageTrips
         let trips = all.map { VoyageOrder.Trip(id: $0.id, photos: $0.assetIDs.subtracting(removed[$0.id] ?? []), covers: voyagePhotos(of: $0)) }

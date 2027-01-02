@@ -6,14 +6,29 @@ import AlbumistCore
 struct PhotoTileGrid<Content: View>: View {
     /// How many tiles `content` has.
     var count: Int
+    /// The margins of its page, over which it goes where photos reach from edge to edge (`photoColumns`).
+    var margin: CGFloat = Theme.Spacing.l
     @ViewBuilder var content: Content
+    @Environment(\.photoColumns) private var columns
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: PhotoTiles.minimum), spacing: PhotoTiles.spacing)], spacing: PhotoTiles.spacing) {
-            content
+        if let columns {
+            let gap = CGFloat(PhotoColumns.gap)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: columns.count), spacing: gap) { content }
+                .padding(.horizontal, -margin)
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: PhotoTiles.minimum), spacing: PhotoTiles.spacing)], spacing: PhotoTiles.spacing) {
+                content
+            }
+            .clipShape(PhotoTilesOutline(count: count))
         }
-        .clipShape(PhotoTilesOutline(count: count))
     }
+}
+
+extension EnvironmentValues {
+    /// Photos reach from one edge of the screen to the other, in so many columns („Neue Startseite“, Fuchs 2.1.2027: „immer von ganz links nach ganz
+    /// rechts über den vollen Bildschirm“); nil: in their page's margins, as they always were.
+    @Entry var photoColumns: PhotoColumns?
 }
 
 private enum PhotoTiles {

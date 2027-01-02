@@ -48,8 +48,8 @@ struct VoyageSink: Hashable, Sendable {
         let lamp = lens.place(SIMD4(shot.lamp.x, shot.lamp.y, shot.lamp.z, 0)), melts = Self.begun(share / 0.12)
         (made.lamp.x, made.lamp.y, made.lamp.z) = (lamp.x, lamp.y, lamp.z)
         made.whole = shot.whole * (1 - VoyageGlobe.smooth(share, 0, 0.03))
-        made.edges = SIMD4(0.46 * made.place.z, 0.30 * made.place.w, 0.46 * made.place.z, 0.36 * made.place.w) * melts
-        (made.oval, made.cloud) = (Self.begun(share / 0.16), 0.3 + 0.2 * melts)
+        made.edges = SIMD4(0.46 * made.place.z, 0.42 * made.place.w, 0.46 * made.place.z, 0.36 * made.place.w) * melts
+        (made.oval, made.cloud) = (Self.begun(share / 0.16), 0.3 + 0.5 * melts)
         made.bright *= 1 + 0.9 * VoyageGlobe.smooth(share, 0.5, 0.9)
         return made
     }
@@ -262,7 +262,7 @@ struct VoyageSink: Hashable, Sendable {
         func lying(below hand: SIMD2<Double>) -> ([SilkPoint], Joint) {
             let place = isComing ? points.count - 1 : 0, high = hypot(hand.x - points[place].x, hand.y - points[place].y)
             let corner = index(back: 0.4 * high), way = hand - points[corner].spot, far = max(hypot(way.x, way.y), 1e-6)
-            let turn = acos(min(max((way * heading(corner)).sum() / far, -1), 1)), bow = min(8 + 0.35 * high, 46) * tan(min(turn, 2.3) / 2)
+            let turn = acos(min(max((way * heading(corner)).sum() / far, -1), 1)), bow = min(8 + 0.35 * high, 56) * tan(min(turn, 2.9) / 2)
             let index = index(back: max(0.4 * high + bow, 14))
             var joint = Joint(point: points[index], heading: VoyageSink.heading(points, at: index))
             (joint.front, joint.ball) = (globe.sight(on: web[index].place).front, SIMD3(globe.centre.x, globe.centre.y, globe.radius))

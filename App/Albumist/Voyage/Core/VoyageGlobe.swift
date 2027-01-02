@@ -111,15 +111,44 @@ struct VoyageGlobe: Hashable, Sendable {
 
     /// The thread over the earth as it is seen from here. What is behind the earth is there too, unseen: it keeps its points while the earth turns.
     func way(of thread: [VoyageWeb.Point], width: Double = 2.8) -> SilkWay {
-        SilkWay(points: thread.map { point in
-            let sight = sight(of: point.place, lifted: point.lift), out = hypot(sight.x - centre.x, sight.y - centre.y) / radius
+        let sights = thread.map { sight(of: $0.place, lifted: $0.lift) }, haze = haze(over: sights)
+        return SilkWay(points: thread.indices.map { index in
+            let point = thread[index], sight = sights[index]
             // Behind the earth only what stands out over its rim is seen.
-            let seen = (sight.front > 0 ? 1 : Self.smooth(out, 1, 1.02)) * point.alpha
+            let seen = (sight.front > 0 ? 1 : Self.smooth(high(sight), 1, 1.02)) * point.alpha * haze[index]
             // Its fibres lie in it once for all, however it is turned.
             return SilkPoint(x: sight.x, y: sight.y, width: width * (0.72 + 0.33 * min(max(sight.front, 0), 1)),
                              alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.72 + 0.24 * Self.smooth(point.lift, 0, 0.05),
                              turn: SilkYarn.turns(along: point.along * radius / wide, width: width))
         })
+    }
+
+    /// So far from the earth's middle as it is seen; 1: on its rim.
+    private func high(_ sight: Sight) -> Double { hypot(sight.x - centre.x, sight.y - centre.y) / radius }
+
+    /// A bow that rises over the rim and comes down behind the earth would be a needle as long as one looks along it. It is lost in the haze up there then;
+    /// its way down comes out of it the more one sees the bow from its side.
+    private func haze(over thread: [Sight]) -> [Double] {
+        let high = thread.map { high($0) }
+        var made = [Double](repeating: 1, count: thread.count), from = 0
+        while let first = high[from...].firstIndex(where: { $0 > 1 }) {
+            let next = high[first...].firstIndex { $0 <= 1 } ?? high.count, top = (first..<next).max { high[$0] < high[$1] } ?? first
+            from = next
+            let goes = [first, next - 1].map { thread[$0].front < 0 }
+            guard goes[0] || goes[1] else { continue }
+            func beside(_ end: Int) -> Double {
+                let (one, other) = (thread[top], thread[end])
+                let turn = atan2(one.x - centre.x, centre.y - one.y) - atan2(other.x - centre.x, centre.y - other.y)
+                return abs(remainder(turn, 2 * .pi)) * radius
+            }
+            let wide = zip([first, next - 1], goes).filter(\.1).map { beside($0.0) }.min() ?? 0
+            let lost = (1 - Self.smooth(wide, 9, 22)) * Self.smooth(high[top] - 1, 0, 0.02)
+            for index in first..<next {
+                let isBehind = index < top ? goes[0] : index > top ? goes[1] : true
+                made[index] = 1 - lost * (isBehind ? 1 : Self.smooth((high[index] - 1) / (high[top] - 1), 0.3, 1))
+            }
+        }
+        return made
     }
 
     /// The lights of the places, those in sight, and how bright each is: towards the rim they fade.

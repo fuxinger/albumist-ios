@@ -15,10 +15,11 @@ struct VoyageSinkTests {
         private let still: VoyageGlobe
         private let sky: VoyageGlobe.Sky
 
-        /// `isKnown`: one knows where the trip was.
-        init(_ lies: VoyageScenes.Lies, isCalm: Bool = false, isKnown: Bool = true) {
+        /// `isKnown`: one knows where the trip was. `trips`: where they went, the shown one at last.
+        init(_ lies: VoyageScenes.Lies, isCalm: Bool = false, isKnown: Bool = true, trips: [GeoCoordinate]? = nil) {
             self.lies = lies
-            let plan = lies.plan, places = VoyageGlobeTests.places, number = lies.rest.isFree ? 7 : lies.number % 7
+            let plan = lies.plan, places = trips ?? VoyageGlobeTests.places
+            let number = trips.map { $0.count - 1 } ?? (lies.rest.isFree ? 7 : lies.number % 7)
             sky = VoyageGlobe.Sky(top: plan.height < 740 ? 20 : 62, height: plan.height)
             still = VoyageGlobe(showing: places[number], width: plan.room.width, sky: sky)
             web = VoyageWeb(through: places.enumerated().map { isKnown || $0.offset != number ? $0.element : nil }, at: number)
@@ -128,6 +129,41 @@ struct VoyageSinkTests {
                 #expect(sharpest?.by ?? 0 < (isShut ? 1.6 : 0.52), "\(scene.name) at \(share) has a corner: \(sharpest?.by ?? 0) at \(point)")
             }
         }
+    }
+
+    /// To Japan, over Lisbon or over New York: between the earth and the photo the silk has to turn back, and at the rim of the earth one looks along its bow
+    /// over the sea. It goes round in wide bows there, never in a hairpin or a needle.
+    @Test(arguments: [[(40.7, -74.0), (38.7, -9.1)], [(38.7, -9.1), (40.7, -74.0)]]) func itTurnsBackInAWideBow(over stops: [(Double, Double)]) throws {
+        let trips = ([(41.9, 12.5)] + stops + [(35.5, 138.8)]).map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
+        for lies in Self.newest {
+            let scene = Scene(lies, trips: trips)
+            for share in stride(from: 0.27, through: 0.6, by: 0.04) {
+                let now = scene.picture(share), way = try #require(now.threads.last).way.points, photo = now.shots.first?.place ?? SIMD4(0, 0, 0, 0)
+                let most = Self.narrowest(way) { point in
+                    let isInPhoto = (photo.x...photo.x + photo.z).contains(point.x) && (photo.y...photo.y + photo.w).contains(point.y)
+                    return !isInPhoto && (0...lies.plan.room.width).contains(point.x) && (0...lies.plan.height).contains(point.y)
+                }
+                #expect(most.turn < 1.4, "\(scene.name) at \(share): it turns by \(most.turn) at \(most.at)")
+            }
+        }
+    }
+
+    /// How far the silk turns at most over 30 points of the screen, where one sees it, and where that is.
+    private static func narrowest(_ way: [SilkPoint], where isThere: (SilkPoint) -> Bool) -> (turn: Double, at: SIMD2<Double>) {
+        var (long, turned, last, from) = ([0.0], [0.0], nil as Double?, 0), most = (turn: 0.0, at: SIMD2(0.0, 0.0))
+        for (one, next) in zip(way, way.dropFirst()) {
+            let heading = atan2(next.y - one.y, next.x - one.x)
+            long.append(long[long.count - 1] + far(one.spot, next.spot))
+            turned.append(turned[turned.count - 1] + remainder(heading - (last ?? heading), 2 * .pi))
+            last = heading
+        }
+        for (index, point) in way.enumerated() {
+            while long[index] - long[from] > 30 { from += 1 }
+            guard point.alpha > 0.3, isThere(point) else { from = index + 1; continue }
+            let turn = abs(turned[index] - turned[min(from, index)])
+            if turn > most.turn { most = (turn, point.spot) }
+        }
+        return most
     }
 
     /// Nobody knows where the trip was, or the earth is not drawn yet: the photo sinks all the same, and nothing of its silk is left.

@@ -61,6 +61,26 @@ struct VoyageGlobeTests {
         }
     }
 
+    /// The silk from New York to Japan hangs in the air over the rim of the earth. Seen along its line its way down behind it is lost in the haze, else it
+    /// were a needle; seen from its side one sees it come down.
+    @Test func aBowOverTheRimIsNoNeedle() throws {
+        let trips = [(40.7, -74.0), (35.5, 138.8)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }, sky = Self.screens[0].sky
+        let globe = VoyageGlobe(showing: trips[1], width: 402, sky: sky), thread = VoyageWeb(through: trips, at: 1).comes
+        func way(down globe: VoyageGlobe) -> Double {
+            let points = globe.way(of: thread).points, top = points.indices.min { points[$0].y < points[$1].y } ?? 0
+            return points[..<top].map(\.alpha).max() ?? 0
+        }
+        #expect(way(down: globe) > 0.4, "from its side: \(way(down: globe))")
+        // Turned under it step by step it comes and goes softly.
+        var last = way(down: globe), least = last
+        for west in stride(from: 0.0, through: 14, by: 0.25) {
+            let now = way(down: globe.seen(east: -west))
+            #expect(abs(now - last) < 0.12, "\(west) degrees: from \(last) to \(now)")
+            (last, least) = (now, min(least, now))
+        }
+        #expect(least < 0.05, "from its end: \(least)")
+    }
+
     /// Fuchs 31.12.2026: the thread must not look untidy. One region is one small light, the last ones shine most; the thread stays one.
     @Test func itStaysInOrderWithManyTrips() {
         let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5), tivoli = GeoCoordinate(latitude: 41.96, longitude: 12.8)

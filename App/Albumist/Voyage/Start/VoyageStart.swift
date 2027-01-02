@@ -37,8 +37,8 @@ struct VoyageStart: View {
     @State private var asksForAccess = VoyageAccessAsk.isDue
     /// The first opening while it has the two layers.
     @State private var story: VoyageStory?
-    /// It has just gone on to its end: the page comes piece by piece (`VoyageComes`).
-    @State private var wasWhole = false
+    /// It has just gone on to its end, and the page comes piece by piece (`VoyageComes`): so long after it the bar's buttons do.
+    @State private var late: Double?
     @Namespace private var zoom
 
     private var screen: VoyageScreen { bare.under(foot: backdrop?.foot ?? 0) }
@@ -104,13 +104,13 @@ struct VoyageStart: View {
     @ViewBuilder
     private func layers(_ trips: [AlbumProposal], isTold: Bool) -> some View {
         // Until the first opening begins the page is dark.
-        let isDark = isTold && story == nil
+        let isDark = isTold && story == nil, comes = story?.isComing == true
         ZStack {
             if let silk = canvas.silk { VoyageFloorView(silk: silk).opacity(isDark ? 0 : 1) }
             pages(trips, isTold: isTold)
-                .opacity(isTold ? 0 : 1)
-                .animation(.easeOut(duration: 0.3), value: isTold)
-                .environment(\.voyageTelling, .init(isOn: isTold, isWhole: wasWhole))
+                .opacity(isTold && !comes ? 0 : 1)
+                .animation(.easeOut(duration: 0.3), value: isTold && !comes)
+                .environment(\.voyageTelling, .init(isOn: isTold && !comes, isWhole: comes || late != nil))
                 .allowsHitTesting(!isTold)
                 .accessibilityHidden(isTold)
             if let silk = canvas.silk { VoyageSilkView(silk: silk).opacity(isDark ? 0 : 1) }
@@ -310,13 +310,13 @@ extension VoyageStart {
             .accessibilityLabel(Text(verbatim: "Suchen"))
             .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Suchen") } icon: { Image(systemName: "magnifyingglass") } }
             .accessibilityIdentifier("voyage.search")
-            .modifier(VoyageComesLast(wasWhole))
+            .modifier(VoyageComesLast(after: late))
         }
         .sharedBackgroundVisibility(.hidden)
         .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
         ToolbarItem(placement: .principal) {
             if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
-                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }.modifier(VoyageComesLast(wasWhole))
+                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }.modifier(VoyageComesLast(after: late))
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -325,14 +325,14 @@ extension VoyageStart {
                 .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
                 .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Weltkugel") } icon: { Image(systemName: "globe.europe.africa") } }
                 .accessibilityIdentifier("voyage.world")
-                .modifier(VoyageComesLast(wasWhole))
+                .modifier(VoyageComesLast(after: late))
         }
         .sharedBackgroundVisibility(.hidden)
     }
 
     /// The first opening has the page for itself. Its way out stands in the bar too: so the bar keeps its height, and the thread its place at the end.
     private var away: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { VoyageAway(isThere: story?.showsWayOut == true) { story?.ends() } }
+        ToolbarItem(placement: .topBarTrailing) { VoyageAway(isThere: story?.showsWayOut == true && story?.isComing != true) { story?.ends() } }
             .sharedBackgroundVisibility(.hidden)
     }
 }
@@ -382,12 +382,12 @@ extension VoyageStart {
     /// It is over: its last picture is the page's own, and the page's words come. Whoever left it early sees the photo arrive.
     private func wasTold(_ told: VoyageStory?) {
         VoyageSwitch.shared.beginningWasSeen()
-        wasWhole = told?.isWhole == true
-        strip.takesOver(arriving: !wasWhole)
+        if let told, told.isWhole { late = VoyageComes.Turn.rest.rawValue - told.ahead }
+        strip.takesOver(arriving: late == nil)
         withAnimation(.easeInOut(duration: 0.8)) { story = nil }
         Task {
             try? await Task.sleep(for: .seconds(VoyageComes.all + 0.5))
-            wasWhole = false
+            late = nil
         }
     }
 }

@@ -57,6 +57,8 @@ struct VoyageTaleScore: Hashable, Sendable {
     static let meeting = 2.9
     static let pause = 5.6
     static let growing = 3.0
+    /// So long before the end the start page's words begin to come: the newest photo stands, and the silk still winds into it.
+    static let ahead = 1.2
 
     /// So long one sees two photos at once: the next one has begun to come, and the one before still glimmers at the other side.
     static let both = 0.47

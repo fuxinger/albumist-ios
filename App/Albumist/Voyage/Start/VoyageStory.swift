@@ -20,6 +20,8 @@ final class VoyageStory {
     private(set) var blend = 0.0
     /// It went on to its end, where the page is.
     private(set) var isWhole = false
+    /// The page's words come already: its photo stands, and only the silk still winds into it.
+    private(set) var isComing = false
     /// The way out stands there once the thread does: the first moments belong to it alone.
     private(set) var showsWayOut = false
     /// Where the first sentence ends: the thread's tip is its full stop.
@@ -173,6 +175,9 @@ final class VoyageStory {
         if Self.playing === self { Self.playing = nil }
     }
 
+    /// So long the page's words are ahead of its end. With Reduce Motion the photo itself melts into the page until then.
+    var ahead: Double { isCalm ? 0 : VoyageTaleScore.ahead }
+
     /// The person left the app: that is no picture too late.
     func leaves() { beat = 0 }
 
@@ -193,6 +198,7 @@ final class VoyageStory {
         if !showsWayOut, phase == .photos || time > 2.6 { showsWayOut = true }
         guard phase == .photos, let score else { return true }
         let end = isCalm ? score.grows + 1 : score.arrives
+        if !isComing, time >= end - ahead { isComing = true }
         guard time >= end else { return true }
         (time, isWhole) = (end, true)
         isOver()

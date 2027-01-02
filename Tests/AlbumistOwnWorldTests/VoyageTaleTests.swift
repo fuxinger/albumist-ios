@@ -150,6 +150,9 @@ struct VoyageTaleTests {
             }
             #expect(score.scene(at: score.arrives + 9) == scenes.count - 1 && score.scene(at: -1) == 0)
             #expect(score.grown(at: score.grows) == 0 && score.grown(at: score.arrives) == 1 && score.grows > (scenes.last?.stands ?? 99))
+            // The start page's words come once its photo stands, and the small words of before are long gone.
+            let words = score.arrives - VoyageTaleScore.ahead
+            #expect(score.grown(at: words) == 1 && score.words(of: scenes.count - 1, at: words - 2) == 0)
         }
     }
 

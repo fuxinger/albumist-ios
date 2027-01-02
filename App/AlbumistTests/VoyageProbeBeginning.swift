@@ -78,7 +78,8 @@ extension VoyageProbe {
         story.begins()
         try #require(await until(20) { VoyageStory.playing == nil }, "it does not end")
         try #require(await until(10) { object("voyage.film", in: window) != nil }, "no start page after it: \(known(window))")
-        try? await Task.sleep(for: .seconds(1.5))
+        // Its words and buttons come one after the other.
+        try? await Task.sleep(for: .seconds(VoyageComes.all + 0.6))
         try await picture("after")
         goesOn(from: last, in: window, look)
         #expect(!VoyageSwitch.shared.beginningIsDue)

@@ -27,18 +27,19 @@ struct VoyageComes: ViewModifier {
     }
 }
 
-/// A button of the bar: the bar is a new one after the first opening, and its buttons come last.
+/// A button of the bar: the bar is a new one after the first opening, and its buttons come last. `after`: so long after it; nil: they are there.
 struct VoyageComesLast: ViewModifier {
+    private let after: Double
     @State private var isHere: Bool
 
-    init(_ isLate: Bool) { _isHere = State(initialValue: !isLate) }
+    init(after: Double?) { (self.after, _isHere) = (after ?? 0, State(initialValue: after == nil)) }
 
     func body(content: Content) -> some View {
         content
             .opacity(isHere ? 1 : 0)
             .onAppear {
                 guard !isHere else { return }
-                withAnimation(.easeInOut(duration: VoyageComes.fade).delay(VoyageComes.Turn.rest.rawValue)) { isHere = true }
+                withAnimation(.easeInOut(duration: VoyageComes.fade).delay(after)) { isHere = true }
             }
     }
 }

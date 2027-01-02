@@ -64,7 +64,11 @@ final class VoyageUITests: XCTestCase {
         _ = UITestWait.holds(timeout: 20) { ask.exists || tabs.exists }
         guard ask.exists else { return }
         ask.tap()
-        UITestOnboarding.allowPhotosIfAsked(app)
+        // The system's question names its button twice here (Mac proof 53295864912): the first one will do.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let full = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Allow Full Access", "Zugriff auf alle Fotos erlauben"])).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 25), "the system does not ask for the photos")
+        full.tap()
     }
 
     /// The trip in the middle; its neighbours are there too.

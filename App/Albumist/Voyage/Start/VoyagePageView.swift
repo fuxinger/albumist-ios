@@ -56,8 +56,9 @@ struct VoyagePageView: View {
                 VoyageName(text: words.name, plan: plan)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                when
-                film.padding(.top, VoyagePlan.air)
+                    .modifier(VoyageComes(turn: .place))
+                when.modifier(VoyageComes(turn: .when))
+                film.padding(.top, VoyagePlan.air).modifier(VoyageComes(turn: .film))
             }
             .padding(.bottom, height - plan.end + screen.note)
             .frame(width: screen.size.width, height: height)
@@ -109,6 +110,7 @@ struct VoyagePageView: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityLabel(Text(verbatim: label))
             .accessibilityIdentifier(symbol == "chevron.left" ? "voyage.older" : "voyage.newer")
+            .modifier(VoyageComes(turn: .rest))
         } else {
             Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
         }

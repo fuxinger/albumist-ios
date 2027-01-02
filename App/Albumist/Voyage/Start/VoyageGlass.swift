@@ -56,4 +56,18 @@ struct VoyageRound<Sign: View>: View {
         .buttonStyle(VoyagePress())
     }
 }
+
+/// The round button's earth: by day, and the person's own thread on it. Until it is drawn it is the one that comes with the app.
+struct VoyageSmallEarth: View {
+    var picture: UIImage?
+    private static let bundled = UIImage(named: "VoyageEarthSmall") ?? UIImage()
+
+    var body: some View {
+        Image(uiImage: picture ?? Self.bundled)
+            .renderingMode(.original)
+            .resizable()
+            .frame(width: 30, height: 30)
+            .accessibilityIgnoresInvertColors()
+    }
+}
 #endif

@@ -37,6 +37,8 @@ struct VoyageStart: View {
     @State private var asksForAccess = VoyageAccessAsk.isDue
     /// The first opening while it has the two layers.
     @State private var story: VoyageStory?
+    /// It has just gone on to its end: the page comes piece by piece (`VoyageComes`).
+    @State private var wasWhole = false
     @Namespace private var zoom
 
     private var screen: VoyageScreen { bare.under(foot: backdrop?.foot ?? 0) }
@@ -107,6 +109,8 @@ struct VoyageStart: View {
             if let silk = canvas.silk { VoyageFloorView(silk: silk).opacity(isDark ? 0 : 1) }
             pages(trips, isTold: isTold)
                 .opacity(isTold ? 0 : 1)
+                .animation(.easeOut(duration: 0.3), value: isTold)
+                .environment(\.voyageTelling, .init(isOn: isTold, isWhole: wasWhole))
                 .allowsHitTesting(!isTold)
                 .accessibilityHidden(isTold)
             if let silk = canvas.silk { VoyageSilkView(silk: silk).opacity(isDark ? 0 : 1) }
@@ -127,6 +131,7 @@ struct VoyageStart: View {
                 .frame(width: screen.size.width, height: height)
                 VoyageBelow(earth: earth, screen: screen, sky: sky, isUp: isUp, showsAccess: model.access == .limited && !asksForAccess, trips: trips.count,
                             onWorld: openWorld, onNeeds: { showsNeeds = true })
+                    .modifier(VoyageComes(turn: .rest))
             }
         }
         .scrollPosition($pull)
@@ -305,12 +310,13 @@ extension VoyageStart {
             .accessibilityLabel(Text(verbatim: "Suchen"))
             .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Suchen") } icon: { Image(systemName: "magnifyingglass") } }
             .accessibilityIdentifier("voyage.search")
+            .modifier(VoyageComesLast(wasWhole))
         }
         .sharedBackgroundVisibility(.hidden)
         .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
         ToolbarItem(placement: .principal) {
             if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
-                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }
+                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }.modifier(VoyageComesLast(wasWhole))
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -319,6 +325,7 @@ extension VoyageStart {
                 .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
                 .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Weltkugel") } icon: { Image(systemName: "globe.europe.africa") } }
                 .accessibilityIdentifier("voyage.world")
+                .modifier(VoyageComesLast(wasWhole))
         }
         .sharedBackgroundVisibility(.hidden)
     }
@@ -327,20 +334,6 @@ extension VoyageStart {
     private var away: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) { VoyageAway(isThere: story?.showsWayOut == true) { story?.ends() } }
             .sharedBackgroundVisibility(.hidden)
-    }
-}
-
-/// The round button's earth: by day, and the person's own thread on it. Until it is drawn it is the one that comes with the app.
-private struct VoyageSmallEarth: View {
-    var picture: UIImage?
-    private static let bundled = UIImage(named: "VoyageEarthSmall") ?? UIImage()
-
-    var body: some View {
-        Image(uiImage: picture ?? Self.bundled)
-            .renderingMode(.original)
-            .resizable()
-            .frame(width: 30, height: 30)
-            .accessibilityIgnoresInvertColors()
     }
 }
 
@@ -389,8 +382,13 @@ extension VoyageStart {
     /// It is over: its last picture is the page's own, and the page's words come. Whoever left it early sees the photo arrive.
     private func wasTold(_ told: VoyageStory?) {
         VoyageSwitch.shared.beginningWasSeen()
-        strip.takesOver(arriving: told?.isWhole != true)
+        wasWhole = told?.isWhole == true
+        strip.takesOver(arriving: !wasWhole)
         withAnimation(.easeInOut(duration: 0.8)) { story = nil }
+        Task {
+            try? await Task.sleep(for: .seconds(VoyageComes.all + 0.5))
+            wasWhole = false
+        }
     }
 }
 #endif

@@ -45,12 +45,18 @@ extension VoyageFilm {
             made.y += (edge.y - was.y) * hangs
             return made
         }
-        let tip = points.first ?? edge, hand = points.last ?? edge, line = SIMD2(hand.x - tip.x, hand.y - tip.y)
+        let tip = points.first ?? edge, foot = points.last ?? edge
+        var line = SIMD2(foot.x - tip.x, foot.y - tip.y)
+        if let turn = turn(before: act, at: time) {
+            // It comes from where it left the photo before, and swings over to its own side, under the screen, as it falls.
+            let over = min(Self.falls(since), 1), away = SIMD2(turn.x - foot.x, max(turn.y, foot.y) - foot.y)
+            line += away * (1 - over) + SIMD2(0, 50 * sin(.pi * over) * min(abs(away.x) / width, 1))
+        }
         if since < 12, points.count == act.run.share.count {
             let across = SIMD2(-line.y, line.x) / max(hypot(line.x, line.y), 1e-6) * side * (isCalm ? 0 : waves(scene, at: time) * width)
             // It gives way as a whole first, in one wide curve; then each finer bend runs into it, until it lies in its bow.
             let falls = (0..<SilkBends.count).map { Self.falls(since * (1 + 0.05 * Double($0)) - 0.24 * Double($0)) }
-            points = SilkBends(points, act.run.share).drawn(falls) { across * sin(2 * .pi * (0.94 * $0 + 0.03)) * (0.35 + $0) * (1 - falls[0]) }
+            points = SilkBends(points, act.run.share).drawn(falls, line: line) { across * sin(2 * .pi * (0.94 * $0 + 0.03)) * (0.35 + $0) * (1 - falls[0]) }
         }
         let run = SilkRun(points)
         var pull = SilkRun.Pull(began: (release, 0.4), time: isCalm ? nil : time)

@@ -58,6 +58,7 @@ struct VoyageFilm: Sendable {
         var lamp: SIMD2<Double>
         /// How far the thread is still in the photo, in points of its way.
         var inside: Int
+        var number = 0
     }
 
     let stage: VoyageStage
@@ -97,7 +98,7 @@ struct VoyageFilm: Sendable {
             }
             let low = lie.near.min { abs($0.y - 0.85 * stage.height) < abs($1.y - 0.85 * stage.height) } ?? SilkPoint(x: 0, y: 0)
             return Act(scene: scene, lie: lie, run: lie.run, tone: photos[scene.photo.id]?.tone ?? VoyageTone(), lamp: SIMD2(low.x, low.y),
-                       inside: lie.inside.count)
+                       inside: lie.inside.count, number: number)
         }
     }
 
@@ -132,10 +133,27 @@ struct VoyageFilm: Sendable {
     }
 
     /// It sinks back into the dark, a little smaller and to one side.
-    func lens(_ act: Act, at time: Double, to: SIMD2<Double>, least: Double = 0.84) -> VoyageLens {
+    func sinking(_ act: Act, at time: Double) -> VoyageLens {
         guard !isCalm else { return VoyageLens() }
-        let gone = act.scene.isGone(at: time)
+        let gone = act.scene.isGone(at: time), to: SIMD2<Double>, least: Double
+        switch act.scene.kind {
+        case .again: (to, least) = (SIMD2(-40, -30), 0.86)
+        case .calm where act.scene.isFirst: (to, least) = (SIMD2(-46, -34), 0.86)
+        default: (to, least) = (SIMD2(act.lie.side == .left ? 50 : -50, -30), 0.84)
+        }
         return VoyageLens(scale: 1 - (1 - least) * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: to * gone * (stage.width / 402))
+    }
+
+    /// It is one thread: where it left the photo before this one it turns around, and runs on to this one. nil: this is the first.
+    func turn(before act: Act, at time: Double) -> SIMD2<Double>? {
+        guard act.number > 0, !isCalm else { return nil }
+        let before = acts[act.number - 1], lens = sinking(before, at: min(time, act.scene.caught)), foot: SIMD2<Double>
+        if case .again = before.scene.kind {
+            foot = SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height)
+        } else {
+            foot = before.lie.near.last.map { SIMD2($0.x, $0.y) } ?? SIMD2(stage.width / 2, stage.height)
+        }
+        return lens.place(foot)
     }
 
     /// With Reduce Motion a photo only melts into the next one.
@@ -163,7 +181,7 @@ struct VoyageFilm: Sendable {
             made.shots.append(calmShot(act, at: now.time))
             return made.threads.append(calmThread(act, at: now.time))
         }
-        let lens = lens(act, at: now.time, to: SIMD2(act.lie.side == .left ? 50 : -50, -30)), fetch = fetched(act, at: now.time)
+        let lens = sinking(act, at: now.time), fetch = fetched(act, at: now.time)
         made.shots.append(shot(act, fetch, at: now.time, lens))
         made.threads.append(thread(act, fetch, at: now.time, lens))
     }

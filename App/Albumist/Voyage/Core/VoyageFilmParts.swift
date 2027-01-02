@@ -104,7 +104,7 @@ extension VoyageFilm {
         let wide = small * pow(over * stage.width / small, comes), grown = (wide - small) / (stage.width - small)
         let place = SIMD4(stage.width / 2 - wide / 2, 214 / 874 * stage.height + (stage.top - 214 / 874 * stage.height) * grown, wide,
                           wide * stage.photo / stage.width)
-        let lens = VoyageLens(scale: 1 - 0.14 * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: SIMD2(-46, -34) * gone * share)
+        let lens = sinking(act, at: now.time)
         made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, gone: gone), lens))
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
@@ -247,7 +247,7 @@ extension VoyageFilm {
             near = Array(all.dropFirst(inside.count - 1))
             inside = Array(all.prefix(inside.count))
         }
-        let lens = lens(act, at: now.time, to: SIMD2(-40, -30), least: 0.86), fetch = fetched(act, at: now.time, inside: inside, near: near)
+        let lens = sinking(act, at: now.time), fetch = fetched(act, at: now.time, inside: inside, near: near)
         twoShots(isCalm ? calmShot(act, at: now.time) : shot(act, fetch, at: now.time, lens), before, now, &made)
 
         var silk: VoyagePicture.Thread

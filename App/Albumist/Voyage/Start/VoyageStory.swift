@@ -20,6 +20,8 @@ final class VoyageStory {
     private(set) var blend = 0.0
     /// It went on to its end, where the page is.
     private(set) var isWhole = false
+    /// The way out stands there once the thread does: the first moments belong to it alone.
+    private(set) var showsWayOut = false
     /// Where the first sentence ends: the thread's tip is its full stop.
     @ObservationIgnored var stop: SIMD2<Double>?
 
@@ -188,6 +190,7 @@ final class VoyageStory {
         }
         guard !isWaiting(seconds) else { return true }
         time += seconds
+        if !showsWayOut, phase == .photos || time > 2.6 { showsWayOut = true }
         guard phase == .photos, let score else { return true }
         let end = isCalm ? score.grows + 1 : score.arrives
         guard time >= end else { return true }

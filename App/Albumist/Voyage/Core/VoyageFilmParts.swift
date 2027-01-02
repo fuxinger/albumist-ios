@@ -99,11 +99,13 @@ extension VoyageFilm {
     func isPulledUp(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
         let time = now.time - act.scene.from, share = stage.width / 402, gone = act.scene.isGone(at: now.time)
         let bent = Score.softer(time, 0, 2.4), near = Score.softer(time, 2.3, 6.1), lit = VoyageGlobe.smooth(time, 1.2, 3.0)
-        let small = 0.4876 * stage.width, wide = small * pow(stage.width / small, near), grown = (wide - small) / (stage.width - small)
+        // It comes a little too near and sinks back, so its sides leave the screen while it is still quick: else one sees a box around it for a while.
+        let comes = Score.softer(time, 2.3, 5.6), over = 1.02 - 0.02 * Score.softer(time, 4.9, 6.1), small = 0.4876 * stage.width
+        let wide = small * pow(over * stage.width / small, comes), grown = (wide - small) / (stage.width - small)
         let place = SIMD4(stage.width / 2 - wide / 2, 214 / 874 * stage.height + (stage.top - 214 / 874 * stage.height) * grown, wide,
                           wide * stage.photo / stage.width)
         let lens = VoyageLens(scale: 1 - 0.14 * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: SIMD2(-46, -34) * gone * share)
-        made.shots.append(farShot(act, place, .init(grown: grown, lit: lit, gone: gone), lens))
+        made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, gone: gone), lens))
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
         let size = SIMD2(wide / stage.width, wide / stage.width), dim = 0.26 + 0.04 * grown
@@ -164,7 +166,7 @@ extension VoyageFilm {
         func passing(_ one: Double, _ two: Double, _ three: Double) -> Double {
             grown < 0.61 ? one + (two - one) * grown / 0.61 : two + (three - two) * (grown - 0.61) / 0.39
         }
-        let share = stage.width / 402, side = passing(26, 90, 1 + 89 * gone) * share
+        let share = stage.width / 402, side = max(passing(26, 90, 90 * gone) * share, melting(place).left)
         var made = VoyagePicture.Shot(photo: act.scene.photo.id, place: lens.place(place), tone: act.tone)
         made.light = passing(0.52, 0.66, 1.25) * far.lit * (1 - gone)
         made.bright = passing(0.9 / act.tone.bright, 0.95 / act.tone.bright, 1) * (0.5 + 0.5 * far.lit) * (1 - 0.4 * gone)

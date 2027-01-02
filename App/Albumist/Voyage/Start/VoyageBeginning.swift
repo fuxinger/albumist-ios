@@ -156,4 +156,25 @@ struct VoyageBeginning: View {
         .accessibilityIdentifier(isOlder ? "voyage.beginning.older" : "voyage.beginning.newer")
     }
 }
+
+/// „Überspringen“: quiet words without a button's glass, once the thread is there. The film belongs to the thread.
+struct VoyageAway: View {
+    var isThere: Bool
+    var action: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: "Überspringen")
+                .font(.subheadline)
+                .foregroundStyle(VoyageLook.words.opacity(contrast == .increased ? 0.95 : 0.62))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isThere ? 1 : 0)
+        .animation(.easeIn(duration: 1), value: isThere)
+        .accessibilityIdentifier("voyage.beginning.skip")
+    }
+}
 #endif

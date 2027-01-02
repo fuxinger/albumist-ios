@@ -88,14 +88,19 @@ extension VoyageFilm {
         made.light = 1.25 * there * (1 - gone)
         made.bright = (0.6 + 0.4 * there) * (1 - 0.5 * gone)
         made.soft = 1.5 * (1 - there) + 1.6 * gone
-        // As long as one sees its sides they melt into the dark.
-        let beside = min(3.4 * max(min(fetch.place.x, stage.width - fetch.place.x - fetch.place.z), 0), 0.24 * fetch.place.z)
-        let soft = SIMD4(max(beside, 96 * gone * unit), 110 * (far * size + gone) * unit, max(beside, 96 * gone * unit), 104 * (far * size + gone) * unit)
+        let sides = melting(fetch.place), least = 96 * gone * unit
+        let soft = SIMD4(max(sides.left, least), 110 * (far * size + gone) * unit, max(sides.right, least), 104 * (far * size + gone) * unit)
         made.edges = pointwiseMax(stage.edges * size, soft) * lens.scale
         (made.oval, made.cloud) = (min(1, 1.2 * far + 0.75 * gone), max(0.3, 0.7 * loose))
         made.corners = 0.4 * fetch.near
         made.covers = VoyageGlobe.smooth(made.light, 0.1, 0.9)
         return made
+    }
+
+    /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen.
+    func melting(_ place: SIMD4<Double>) -> (left: Double, right: Double) {
+        func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0), 0.24 * place.z) }
+        return (soft(place.x), soft(stage.width - place.x - place.z))
     }
 
     /// The silk of a photo as it is there now.

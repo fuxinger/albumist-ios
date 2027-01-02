@@ -51,10 +51,10 @@ extension VoyageProbe {
         func picture(_ name: String) async throws { keep(try await shot(window), as: "\(name)-\(look.rawValue)", window) }
         try #require(await until(60) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
         let story = try #require(VoyageStory.playing), from = CACurrentMediaTime()
-        #expect(object("voyage.beginning.skip", in: window) != nil, "no way out: \(known(window))")
         #expect(object("voyage.film", in: window) == nil, "the start page is spoken under it")
         for time in [2.4, 4.6, 6.6, 9.4] {
             #expect(await until(30) { story.time >= time || story.phase != .words })
+            #expect(time < 3 || object("voyage.beginning.skip", in: window) != nil, "no way out: \(known(window))")
             try await picture("opening\(Int(time * 10))")
         }
         try #require(await until(150) { story.score != nil }, "no photos came")

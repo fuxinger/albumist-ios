@@ -325,10 +325,8 @@ extension VoyageStart {
 
     /// The first opening has the page for itself. Its way out stands in the bar too: so the bar keeps its height, and the thread its place at the end.
     private var away: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { story?.ends() } label: { Text(verbatim: "Überspringen") }
-                .accessibilityIdentifier("voyage.beginning.skip")
-        }
+        ToolbarItem(placement: .topBarTrailing) { VoyageAway(isThere: story?.showsWayOut == true) { story?.ends() } }
+            .sharedBackgroundVisibility(.hidden)
     }
 }
 

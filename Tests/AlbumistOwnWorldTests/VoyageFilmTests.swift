@@ -103,6 +103,25 @@ struct VoyageFilmTests {
         return zip(wide, wide.dropFirst()).allSatisfy { $0 <= $1 + 1e-9 }
     }
 
+    /// What he did not want to see: a photo as a hard box on black (Fuchs, 31.12.2026).
+    @Test("A photo is never a box: as long as one sees its sides they melt into the dark, and on the stage it has none")
+    func aPhotoIsNeverABox() throws {
+        for act in Self.moving.acts {
+            let id = act.scene.photo.id, rests = min(act.scene.leaves, act.scene.stands + 3.3) - 0.01
+            var hard = 0.0, seen = 0
+            for time in stride(from: act.scene.from, through: rests, by: 1.0 / 30) {
+                guard let shot = Self.moving.picture(now(time)).shots.last(where: { $0.photo == id }), shot.light > 0.1 else { continue }
+                for (gap, soft) in [(shot.place.x, shot.edges.x), (402 - shot.place.x - shot.place.z, shot.edges.z)] where gap > 0.5 {
+                    hard = max(hard, min(2.5 * gap, 0.2 * shot.place.z) - soft)
+                    seen += 1
+                }
+            }
+            #expect(seen > 10 && hard <= 0, "photo \(id): a side is \(hard) pt too hard, seen \(seen) times")
+            let shot = try #require(Self.moving.picture(now(rests)).shots.last { $0.photo == id })
+            #expect(max(shot.edges.x, shot.edges.z, shot.place.x) < 0.01, "photo \(id) rests with a side: \(shot.edges), \(shot.place)")
+        }
+    }
+
     /// In short windows around every change, sixty pictures a second: the silk and the photos move, they never jump.
     @Test("Nothing jumps")
     func nothingJumpsInTheFilm() throws {

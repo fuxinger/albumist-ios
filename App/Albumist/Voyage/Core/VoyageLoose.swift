@@ -39,7 +39,8 @@ struct VoyageLoose: Hashable, Sendable {
     }
 
     /// So many seconds later. `isOut`: nobody holds the earth, and it stays as it is turned. Whoever takes it again has it at once: the silk slips back.
-    mutating func beats(_ seconds: Double, isOut: Bool) {
+    /// `within`: by then it has to be gone.
+    mutating func beats(_ seconds: Double, isOut: Bool, within left: Double = .infinity) {
         guard aim != nil else { return }
         time += seconds
         if isOut {
@@ -47,7 +48,7 @@ struct VoyageLoose: Hashable, Sendable {
             let left = 1 - min(time / Self.comes, 1)
             (out, speed) = (max(out, 1 - pow(left, 2.4) * (1 + 1.4 * (1 - left))), 0)
         } else {
-            speed = min(speed + 6 * seconds, 0.25 + 1.7 * out.squareRoot())
+            speed = max(min(speed + 6 * seconds, 0.25 + 1.7 * out.squareRoot()), out / max(left, seconds))
             out -= speed * seconds
             if out <= 0 { self = VoyageLoose() }
         }

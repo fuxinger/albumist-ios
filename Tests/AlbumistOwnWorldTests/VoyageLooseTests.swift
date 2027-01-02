@@ -100,6 +100,25 @@ struct VoyageLooseTests {
         }
     }
 
+    /// The page goes back to its photo while it hangs there: the earth has half a second to leave the hand, and the silk is in by then, with nothing cut off.
+    @Test func itIsInBeforeThePageGoes() {
+        let this = Case(2)
+        var grasp = VoyageGrasp(room: VoyageGrasp.Room(width: 402, height: 874, top: 112, foot: 840)), shares: [Double] = []
+        grasp.ends = this.web
+        grasp.takes(at: SIMD2(201, 420), this.rests)
+        for _ in 0..<30 { grasp.beats(Self.beat, this.rests) }
+        grasp.leaves()
+        for _ in 0..<150 { grasp.beats(Self.beat, this.rests) }
+        #expect(grasp.loose.out == 1)
+        grasp.lets(go: 0.5)
+        while !grasp.isStill, shares.count < 99 {
+            shares.append(grasp.loose.out)
+            grasp.beats(Self.beat, this.rests)
+        }
+        shares.append(grasp.loose.out)
+        #expect(grasp.loose == VoyageLoose() && shares.count < 18 && zip(shares, shares.dropFirst()).allSatisfy { $0 - $1 < 0.13 }, "\(shares)")
+    }
+
     /// The silk of an older trip goes on and has no free end, and with Reduce Motion nothing comes out by itself. Then the words are soon back.
     @Test(arguments: [false, true]) func onlyTheNewestTripHasOne(isCalm: Bool) {
         let this = Case(3), older = VoyageWeb(through: VoyageGlobeTests.places, at: 2)

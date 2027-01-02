@@ -30,6 +30,7 @@ final class VoyageReel {
     /// Where a finger lies on the screen: the film shows it as a soft light spot, as a recording of an iPhone's screen does.
     var finger: CGPoint?
     private let began = CACurrentMediaTime()
+    private var longest = 0.0
 
     /// `megabits` a second: a log carries about nine megabytes of it.
     init(of window: UIWindow, megabits: Double) throws {
@@ -38,7 +39,10 @@ final class VoyageReel {
         writer = try AVAssetWriter(outputURL: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4"), fileType: .mp4)
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(megabits * 1_000_000), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: Int(megabits * 1_000_000), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoExpectedSourceFrameRateKey: Self.beats, AVVideoAllowFrameReorderingKey: false
+            ] as [String: Any]
         ])
         input.expectsMediaDataInRealTime = false
         sheets = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
@@ -66,7 +70,7 @@ final class VoyageReel {
         for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: Double(count + 1) / Double(Self.beats)) }
         try await Task.sleep(for: .milliseconds(3))
         let picture = try #require(try await VoyageProbe.shot(window).cgImage)
-        for _ in 0..<500 where !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(10)) }
+        try await waits()
         var made: CVPixelBuffer?
         try CVPixelBufferPoolCreatePixelBuffer(nil, #require(sheets.pixelBufferPool), &made)
         let sheet = try #require(made)
@@ -88,6 +92,18 @@ final class VoyageReel {
         count += 1
     }
 
+    /// A Mac writes the film beside all else it does there: while the app looks through its photos it took no picture for more than five seconds (run
+    /// 53235300550).
+    private func waits() async throws {
+        let from = CACurrentMediaTime()
+        while !input.isReadyForMoreMediaData {
+            let isStuck = writer.status != .writing || CACurrentMediaTime() - from > 120
+            try #require(!isStuck, "no film after \(count) pictures: \(writer.status.rawValue) \(String(describing: writer.error))")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        longest = max(longest, CACurrentMediaTime() - from)
+    }
+
     /// Prints it into the log, as the pictures are.
     func ends(as name: String) async throws {
         input.markAsFinished()
@@ -95,7 +111,8 @@ final class VoyageReel {
         try #require(writer.status == .completed, "no film: \(String(describing: writer.error))")
         let film = try Data(contentsOf: writer.outputURL)
         try? FileManager.default.removeItem(at: writer.outputURL)
-        print("VOYAGE_FACT the film \(name): \(count) pictures of \(size) in \(CACurrentMediaTime() - began) s, \(film.count / 1_000) KB")
+        let took = "in \(CACurrentMediaTime() - began) s, waited \(longest) s at most"
+        print("VOYAGE_FACT the film \(name): \(count) pictures of \(size) \(took), \(film.count / 1_000) KB")
         AtlasRenderingTests.emit(name, film)
     }
 }

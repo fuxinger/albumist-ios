@@ -13,7 +13,7 @@ struct VoyageFilmTests {
     }
 
     /// Nine trips, each in another kind of photo: three that are looked at in calm, three that hurry past; then one goes back to where the first one was.
-    private static func film(isCalm: Bool) -> VoyageFilm {
+    private static func film(isCalm: Bool, on stage: VoyageStage = stage) -> VoyageFilm {
         let all = (0..<9).map(photo), kinds: [VoyageScenes.Kind] = [.rock, .sea, .town, .nothing, .rock, .portrait, .rock, .sea, .town]
         let tale = VoyageTale(parts: [.calm(all[0]), .calm(all[7]), .calm(all[8]), .quick([all[1], all[2], all[3]]),
                                       .again(all[0], all[4], isSamePlace: true), .calm(all[5]), .arrival(all[6])])
@@ -21,10 +21,11 @@ struct VoyageFilmTests {
             $0[$1.0.id] = VoyageFilm.Photo(view: VoyageStageTests.view($1.1, on: stage))
         }
         // An upright photo of three to four: the page shows all its height, the stage all its width.
-        let page = CGRect(x: 0.193, y: 0, width: 0.6133, height: 1), onStage = CGRect(x: 0, y: 0.03, width: 1, height: 0.9323)
+        let wide = stage.width / stage.height / 0.75, high = stage.photo / stage.width * 0.75
+        let page = CGRect(x: 0.5 - wide / 2, y: 0, width: wide, height: 1), onStage = CGRect(x: 0, y: (1 - high) * 0.45, width: 1, height: high)
         let shown = VoyageRow.Photo(name: "6", part: SIMD4(page.minX, page.minY, page.width, page.height))
-        let newest = VoyageFilm.Newest(rest: VoyageScenes.five[4].rest, photo: shown, page: SIMD2(402, 874),
-                                       growth: stage.growth(stage: onStage, page: page, pageHeight: 874))
+        let newest = VoyageFilm.Newest(rest: VoyageScenes.five[4].rest, photo: shown, page: SIMD2(stage.width, stage.height),
+                                       growth: stage.growth(stage: onStage, page: page, pageHeight: stage.height))
         var film = VoyageFilm(VoyageTaleScore(tale), photos: photos, newest: newest, on: stage, isCalm: isCalm)
         film.since = VoyageFilm.words
         return film
@@ -32,6 +33,8 @@ struct VoyageFilmTests {
 
     static let moving = film(isCalm: false)
     static let calm = film(isCalm: true)
+    /// On an iPhone SE.
+    static let small = film(isCalm: false, on: VoyageStageTests.stages[1])
 
     func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: Self.stage.line, gaps: [70...150, 250...330])) }
 

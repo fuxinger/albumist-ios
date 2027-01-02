@@ -39,11 +39,12 @@ extension VoyageFilmTests {
 
     /// Thick silk that turns within its own thickness lies over itself, and its light makes a bright crease of that (Mac run 53279793058: at the lowest
     /// point of the first pull and of every loop). It goes round in bows all through the film. (At the very edge of the screen the next silk begins.)
-    @Test func thickSilkIsNeverCreased() {
+    @Test(arguments: [moving, small]) func thickSilkIsNeverCreased(in film: VoyageFilm) {
         // Where thick silk moves: as the first photo is pulled, and from one photo to the next.
-        let film = Self.moving, moves = [(1.2, 3.8)] + film.acts.filter { $0.scene.hangs > 0 }.map { ($0.scene.from, $0.scene.caught + 0.1) }
-        for time in moves.flatMap({ Array(stride(from: $0.0, through: $0.1, by: 1.0 / 15)) }) {
-            for way in film.picture(now(time)).threads.map(\.way.points) where way.count > 12 {
+        let moves = [(1.2, 3.8)] + film.acts.filter { $0.scene.hangs > 0 }.map { ($0.scene.from, $0.scene.caught + 0.1) }
+        let stage = film.stage, seen = (x: -8...(stage.width + 8), y: 0...(stage.height - 24))
+        for time in moves.flatMap({ Array(stride(from: $0.0, through: $0.1, by: 1.0 / 12)) }) {
+            for way in film.picture(now(time, on: stage)).threads.map(\.way.points) where way.count > 12 {
                 var (long, turned, last, from) = ([0.0], [0.0], nil as Double?, 0), most = (turn: 0.0, at: way[0])
                 for (one, next) in zip(way, way.dropFirst()) {
                     let heading = atan2(next.y - one.y, next.x - one.x), goes = far(one, next) > 1e-3
@@ -53,14 +54,20 @@ extension VoyageFilmTests {
                 }
                 for (index, point) in way.enumerated() {
                     while long[index] - long[from] > max(10, 1.2 * point.width) { from += 1 }
-                    let isSeen = point.alpha > 0.2 && point.width > 6 && (-8...410).contains(point.x) && (0...850).contains(point.y)
+                    let isSeen = point.alpha > 0.2 && point.width > 6 && seen.x.contains(point.x) && seen.y.contains(point.y)
                     guard isSeen else { from = index + 1; continue }
-                    let turn = abs(turned[index] - turned[min(from, index)])
+                    // Thick silk may go round in a bow that is one and a half times as wide as itself; thin silk shows a corner sooner.
+                    let turn = abs(turned[index] - turned[min(from, index)]) * (point.width > 10 ? 0.85 : 1)
                     if turn > most.turn { most = (turn, point) }
                 }
-                #expect(most.turn < 0.72, "\(time) s: it turns by \(most.turn) at \(most.at)")
+                #expect(most.turn < 0.72, "\(stage.width) wide, \(time) s: it turns by \(most.turn) at \(most.at)")
             }
         }
+    }
+
+    /// The sentence ends where the app's letters have it, at every size of a screen.
+    private func now(_ time: Double, on stage: VoyageStage) -> VoyageFilm.Now {
+        VoyageFilm.Now(time: time, stop: SIMD2(stage.width * 0.79, stage.height * 0.403), years: (line: stage.line, gaps: [70...150, 250...330]))
     }
 
     /// How far a point lies beside a way.

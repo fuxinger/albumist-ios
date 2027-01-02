@@ -144,7 +144,7 @@ extension VoyageFilm {
             knot.y += 84 * share * sin(.pi * min(max((near - 0.03) / 0.93, 0), 1)) * VoyageGlobe.smooth(along, 0.1, 0.33)
             return knot
         }, from: edge, min(1, 2.4 * sin(.pi * near))) : hang
-        let (points, places) = Self.laid(inside, knots, round: 150 * share)
+        let (points, places) = Self.laid(inside, knots, round: 175 * share)
         var run = SilkRun(points), pull = SilkRun.Pull(time: since + now.time, wind: 1 + 0.5 * sin(.pi * bent))
         (pull.tip, pull.tail) = (near > 0 ? tip(of: run, places, near) : 1, slid(act, at: now.time))
         let loop = loop(into: act.number + 1, at: now.time)

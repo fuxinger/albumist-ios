@@ -60,6 +60,7 @@ struct OwnerCheckSourceTests {
     /// The lines of „Neue Startseite (Test)“ (A299).
     static let newStart: Set<String> = [
         "Navigation.swift: case voyage(VoyageEntry)", "Navigation.swift: case .voyage(let entry): entry.destination",
+        "RootView.swift: case .loading where VoyageSwitch.shared.isOn:", "RootView.swift: VoyageWaits()",
         "RootView.swift: case .ready where VoyageSwitch.shared.isOn:", "RootView.swift: VoyageRoot()", "RootView.swift: .modifier(JourneyOverTheApp())",
         "SettingsView.swift: VoyageSection()",
         "AppModel.swift: lines.append(VoyageSwitch.reportLine)",

@@ -23,7 +23,7 @@ struct VoyageBelow: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var letters: CGFloat = 42
-    @ScaledMetric(relativeTo: .title3) private var text: CGFloat = 21
+    @ScaledMetric(relativeTo: .title3) private var text: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var number: CGFloat = 17
 
     private var isLow: Bool { screen.size.height < 740 }
@@ -173,7 +173,6 @@ struct VoyageBelow: View {
             HStack(spacing: 10) {
                 Text(verbatim: name)
                     .font(.system(size: text))
-                    .tracking(VoyageType.close * text)
                     .foregroundStyle(VoyageLook.words.opacity(isClear ? 1 : 0.95))
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)

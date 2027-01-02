@@ -27,6 +27,8 @@ final class VoyageReel {
     private let sheets: AVAssetWriterInputPixelBufferAdaptor
     private let size: CGSize
     private(set) var count = 0
+    /// Where a finger lies on the screen: the film shows it as a soft light spot, as a recording of an iPhone's screen does.
+    var finger: CGPoint?
     private let began = CACurrentMediaTime()
 
     /// `megabits` a second: a log carries about nine megabytes of it.
@@ -74,6 +76,13 @@ final class VoyageReel {
                             bytesPerRow: CVPixelBufferGetBytesPerRow(sheet), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: form)
         pen?.interpolationQuality = .high
         pen?.draw(picture, in: CGRect(origin: .zero, size: size))
+        if let finger, let pen {
+            let scale = size.width / window.bounds.width, spot = CGPoint(x: finger.x * scale, y: size.height - finger.y * scale)
+            for (radius, light) in [(19.0, 0.16), (15.0, 0.3)] {
+                pen.setFillColor(gray: 1, alpha: light)
+                pen.fillEllipse(in: CGRect(x: spot.x, y: spot.y, width: 0, height: 0).insetBy(dx: -radius * scale, dy: -radius * scale))
+            }
+        }
         CVPixelBufferUnlockBaseAddress(sheet, [])
         try #require(sheets.append(sheet, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(Self.beats))))
         count += 1
@@ -92,7 +101,7 @@ final class VoyageReel {
 }
 
 extension VoyageProbe {
-    /// The start page as one opens the app: the photo comes, four trips back, and up to the earth.
+    /// The start page as one opens the app: the photo comes, three trips back, one from far away that the thread fetches, and up to the earth.
     static func pageMoves() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
@@ -108,20 +117,35 @@ extension VoyageProbe {
         let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
         let reel = try VoyageReel(of: window, megabits: 2.6)
         try await reel.runs(3.2)
-        for _ in 0..<4 {
+        for _ in 0..<3 {
             // The finger draws it a good half of the way and lets go.
             let from = strip.contentOffset.x
             try await reel.runs(1) { share in
                 let way = step * VoyageGlobe.smooth(share, 0, 1)
-                VoyageStrip.latest?.touch = way < step * 0.55 ? CGPoint(x: 40 + way, y: height * 0.54) : nil
+                reel.finger = way < step * 0.55 ? CGPoint(x: 40 + way, y: height * 0.54) : nil
+                VoyageStrip.latest?.touch = reel.finger
                 strip.contentOffset.x = from - way
             }
             // The next ones come while the film stands still.
             #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
             try await reel.runs(1.3)
         }
+        // „Zeig mir Paris“, as the search does it while it closes: the page is dark and goes over there, and the thread brings that photo.
+        let line = try #require(VoyageStrip.latest)
+        line.holds()
+        strip.contentOffset.x = 0
+        try await reel.runs(0.4)
+        line.fetches()
+        // Its photo is worked out while the film stands still.
+        let silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil })
+        try #require(await until(60) { !silk.now.prints.isEmpty }, "the photo from far away is missing")
+        try await reel.runs(3)
         try #require(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
-        try await reel.runs(1.7) { pull.contentOffset.y = height * VoyageGlobe.smooth($0, 0, 1) }
+        try await reel.runs(1.7) { share in
+            let way = height * VoyageGlobe.smooth(share, 0, 1)
+            reel.finger = way < height * 0.5 ? CGPoint(x: window.bounds.width * 0.6, y: height * 0.8 - way) : nil
+            pull.contentOffset.y = way
+        }
         try await reel.runs(1)
         try await reel.ends(as: "\(tongue)-page.mp4")
     }

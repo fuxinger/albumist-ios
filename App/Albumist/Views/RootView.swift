@@ -7,6 +7,10 @@ struct RootView: View {
 
     var body: some View {
         switch model.phase {
+        #if ALBUMIST_OWNER
+        case .loading where VoyageSwitch.shared.isOn:
+            VoyageWaits()
+        #endif
         case .loading:
             // Says what is loading, not only "In Bearbeitung" (design review N2).
             ProgressView().controlSize(.large)

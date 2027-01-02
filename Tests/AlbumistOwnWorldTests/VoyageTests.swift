@@ -180,6 +180,8 @@ struct VoyageRootSourceTests {
         let root = try Self.part("App/Albumist/Views/RootView.swift", from: "struct RootView", until: "struct NoPhotoAccessView")
         #expect(root.contains("#if ALBUMIST_OWNER\n        case .ready where VoyageSwitch.shared.isOn:\n            VoyageRoot()"))
         #expect(root.contains("#endif\n        case .ready:\n            MainTabs()\n"))
+        // Dark from the first moment: a white wheel came before the dark page.
+        #expect(root.contains("#if ALBUMIST_OWNER\n        case .loading where VoyageSwitch.shared.isOn:\n            VoyageWaits()\n"))
         let store = try AppSource.read("App/Albumist/Voyage/VoyageSwitch.swift")
         #expect(store.contains("kept?.bool(forKey: Self.key) ?? false"))
         // Outside of its folder the app names it only behind the condition.

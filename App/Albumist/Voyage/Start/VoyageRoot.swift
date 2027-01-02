@@ -30,6 +30,7 @@ struct VoyageRoot: View {
             .showsQuickCreateBanner()
             .environment(backdrop)
             .watchesTheNextTap()
+            .modifier(VoyageDusk())
             .onAppear { AppStateReporter.shared.shows(.suggestions) }
             // It counts as broken until it stood for a while (`VoyageSwitch`).
             .task {

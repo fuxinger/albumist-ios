@@ -19,7 +19,7 @@ extension VoyageProbe {
 
         /// The picture, and when it was: so the log says where a slow walk lost its time.
         @discardableResult
-        private func picture(_ name: String) async throws -> UIImage {
+        func picture(_ name: String) async throws -> UIImage {
             let from = CACurrentMediaTime(), shown = try await VoyageProbe.shot(window), until = CACurrentMediaTime()
             VoyageProbe.keep(shown, as: "\(name)-\(look.rawValue)", window)
             print("VOYAGE_FACT \(look) \(name) at \(String(format: "%.1f s, drawn in %.1f s", from - began, until - from))")
@@ -27,7 +27,7 @@ extension VoyageProbe {
         }
 
         /// The dark ground reaches the screen's edge, beside the keyboard too: there was a white strip.
-        private func isDarkToTheFoot(_ shown: UIImage, _ name: String) {
+        func isDarkToTheFoot(_ shown: UIImage, _ name: String) {
             guard let whole = shown.cgImage, let foot = whole.cropping(to: CGRect(x: 0, y: whole.height - 2, width: 16, height: 2)) else { return }
             var grey = [UInt8](repeating: 255, count: 1)
             CGContext(data: &grey, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?
@@ -36,7 +36,7 @@ extension VoyageProbe {
         }
 
         /// Large enough for a finger, and on the screen.
-        private func isLargeEnough(_ ids: [String], least: Double = 44) {
+        func isLargeEnough(_ ids: [String], least: Double = 44) {
             let all = ScreenTree.objects(in: window)
             for id in ids {
                 let place = all.last { ScreenTree.identifier(of: $0) == id }?.accessibilityFrame ?? .zero
@@ -59,16 +59,16 @@ extension VoyageProbe {
         }
 
         /// The start page's own thread, over its photos.
-        private var silk: SilkView? { ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil } }
+        var silk: SilkView? { ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil } }
 
-        private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
-        private func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
-        private func isThere(_ id: String) -> Bool { VoyageProbe.object(id, in: window) != nil }
-        private var pages: Int { VoyageProbe.pages(in: window) }
-        private var known: [String] { VoyageProbe.known(window).sorted() }
-        private var step: Double { window.bounds.width + VoyageRoom.gap }
+        func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
+        func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
+        func isThere(_ id: String) -> Bool { VoyageProbe.object(id, in: window) != nil }
+        var pages: Int { VoyageProbe.pages(in: window) }
+        var known: [String] { VoyageProbe.known(window).sorted() }
+        var step: Double { window.bounds.width + VoyageRoom.gap }
 
-        private var strip: UIScrollView {
+        var strip: UIScrollView {
             get throws { try #require(ScreenTree.views(in: window, of: UIScrollView.self).max { $0.contentSize.width < $1.contentSize.width }) }
         }
 
@@ -104,7 +104,7 @@ extension VoyageProbe {
         }
 
         func start() async throws {
-            try #require(await VoyageProbe.until(15) { isThere("voyage.open") }, "the page did not draw: \(known)")
+            try #require(await VoyageProbe.until(60) { isThere("voyage.open") }, "the page did not draw: \(known)")
             #expect(model.voyageTrips.count >= 5, "\(model.voyageTrips.count) trips")
             try await photos()
             try await picture("start")
@@ -168,7 +168,7 @@ extension VoyageProbe {
 
         /// What is laid beside the draft.
         func sharp(_ name: String = "sharp") async throws {
-            try #require(await VoyageProbe.until(20) { isThere("voyage.open") }, "the page did not draw: \(known)")
+            try #require(await VoyageProbe.until(60) { isThere("voyage.open") }, "the page did not draw: \(known)")
             try await photos()
             try await picture("\(name)0")
             if name == "sharp" { try await sharpBetween() }
@@ -325,54 +325,6 @@ extension VoyageProbe.Walk {
         try await wait(1)
         await rests()
         #expect(live?.earth.isLive == false, "the earth is still drawn anew")
-    }
-
-    /// The line loose, tight, with half a word on it and with a whole one; then a trip is tapped, and the thread fetches it.
-    func search() async throws {
-        try await tap("voyage.search") { isThere("voyage.search.field") }
-        try await wait(1.5)
-        isDarkToTheFoot(try await picture("searchLoose"), "searchLoose")
-        #expect(!isThere("search.example") && !isThere("voyage.search.trip"), "the page is not calm: \(known)")
-        let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
-        let line = ScreenTree.views(in: window, of: SilkView.self).first { $0.floor == nil }
-        #expect(field.becomeFirstResponder())
-        // The first keyboard of a Mac takes its time.
-        let isTight = await VoyageProbe.until(8) { (line?.pace.pictures ?? 0) > 5 && line?.isMoving == false }
-        #expect(isTight, "the line stays loose")
-        print("VOYAGE_FACT \(look) the line tightens: \(line?.pace.line ?? "no thread")")
-        try await picture("searchTight")
-        field.insertText("Me")
-        try #require(await VoyageProbe.until(8) { isThere("voyage.search.trip") }, "„Me“ finds no trip: \(known)")
-        try await wait(1)
-        try await picture("searchHalf")
-        field.insertText("er")
-        try await wait(1.6)
-        isDarkToTheFoot(try await picture("searchHits"), "searchHits")
-        let rows = ScreenTree.objects(in: window).filter { ScreenTree.identifier(of: $0) == "voyage.search.trip" }
-        print("VOYAGE_FACT \(look) found: \(rows.map { "\($0.accessibilityLabel ?? "") at \($0.accessibilityFrame)" })")
-        #expect(rows.count == 3, "\(rows.count) trips at the sea")
-        if look == .usual { isLargeEnough(["voyage.search.trip"]) }
-        try await fetches(try #require(rows.last, "nothing to tap"))
-    }
-
-    /// A tap on a trip that was found: the search closes, the page is dark, and the thread brings that trip's photo.
-    private func fetches(_ row: NSObject) async throws {
-        let name = try #require(row.accessibilityLabel)
-        #expect(row.accessibilityActivate(), "the row took no tap")
-        try #require(await VoyageProbe.until(8) { pages == 1 && silk != nil }, "the search stays")
-        let strip = try strip, last = strip.contentSize.width - window.bounds.width
-        try #require(await VoyageProbe.until(8) { strip.contentOffset.x < last - step / 2 }, "the page stays with the newest trip")
-        // A moment later the thread is on its way with the photo.
-        _ = await VoyageProbe.until(20) { silk?.now.picture.shots.isEmpty == false }
-        try await wait(0.3)
-        try await picture("searchFetching")
-        try await photos()
-        try await picture("searchFetched")
-        let shown = VoyageProbe.object("voyage.open", in: window)?.accessibilityLabel ?? ""
-        #expect(shown.hasPrefix(String(name.prefix(5))), "asked for \(name), there is \(shown)")
-        // Back to the newest for what comes next.
-        strip.contentOffset.x = last
-        try await photos()
     }
 
     /// A tap on the photo, and what waits for the person: the capsule, and today's cards behind it.

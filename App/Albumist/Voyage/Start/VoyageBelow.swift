@@ -137,7 +137,7 @@ struct VoyageBelow: View {
                 .accessibilityLabel(Text(verbatim: "Die ganze Welt in deiner Hand"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("voyage.world.title")
-            rows.padding(.top, isLow ? 8 : 22)
+            rows.padding(.top, isLow ? 8 : 28)
         }
         // The largest letters get the room: „Rückgängig“ is one word.
         .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
@@ -151,7 +151,10 @@ struct VoyageBelow: View {
     }
 
     /// The last row stands a little nearer to the iPhone's own edge than that asks for, and never nearer to a note („Rückgängig“).
-    private var below: Double { (screen.note > 0 ? screen.foot + screen.note + 8 : max(screen.foot - 8, 8)) + (typeSize.isAccessibilitySize ? 16 : 0) }
+    private var below: Double {
+        let least = screen.note > 0 ? screen.foot + screen.note + 8 : max(screen.foot - (isLow ? 8 : 14), 8)
+        return least + (typeSize.isAccessibilitySize ? 16 : 0)
+    }
 
     private var rows: some View {
         VStack(spacing: 0) {

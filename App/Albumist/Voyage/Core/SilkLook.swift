@@ -136,6 +136,22 @@ extension SilkWay {
     }
 }
 
+/// The time a movement has taken, as the person saw it. While the iPhone had other things to do and showed nothing new (the first keyboard after a start
+/// takes a moment), the movement stood still: it goes on from there, and nobody misses how the thread tightens.
+struct SilkClock: Hashable, Sendable {
+    /// Between two pictures never more than this goes by, in seconds.
+    static let most = 0.1
+
+    private(set) var seconds = 0.0
+    private var last: Double?
+
+    /// The next picture is seen at `time`.
+    mutating func goes(to time: Double) {
+        if let last { seconds += min(max(time - last, 0), Self.most) }
+        last = time
+    }
+}
+
 /// How the thread kept up with the screen while it moved (A299): only counts and times, for the report. The aims were set before the first
 /// measurement: no late picture, nothing drawn at rest, at most 2 ms of the graphics chip for a picture.
 struct SilkPace: Hashable, Codable, Sendable {

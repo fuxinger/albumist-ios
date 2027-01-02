@@ -249,6 +249,17 @@ struct SilkLookTests {
         #expect(way.veiled(0).pieces(of: 0...260, on: screen).isEmpty)
     }
 
+    /// The first keyboard after a start holds the app up, on a Mac for 1.7 seconds: the line in the search had tightened unseen.
+    @Test func aMovementGoesOnWhereItWasAfterAHitch() {
+        var clock = SilkClock(), seen: [Double] = []
+        for time in [5, 5.0167, 5.0333, 6.7, 6.7167, 6.7, 6.75] {
+            clock.goes(to: time)
+            seen.append(clock.seconds)
+        }
+        #expect(zip(seen, [0, 0.0167, 0.0333, 0.1333, 0.15, 0.15, 0.2]).allSatisfy { abs($0 - $1) < 0.001 }, "\(seen)")
+        #expect(SilkClock().seconds == 0 && SilkClock.most < 0.15)
+    }
+
     @Test func aLatePictureIsCountedAndARestIsNone() {
         var pace = SilkPace()
         for beat in [0, 1, 2, 4, 5] { pace.beats(at: Double(beat) / 60, every: 1.0 / 60) }

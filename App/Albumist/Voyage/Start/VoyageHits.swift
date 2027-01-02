@@ -66,10 +66,9 @@ struct VoyageHits: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(VoyagePress())
-        .accessibilityElement(children: .ignore)
+        // The button itself stays what VoiceOver taps.
         .accessibilityLabel(Text(verbatim: Counted.join([words.name, when].filter { !$0.isEmpty }, separator: ", ")))
         .accessibilityHint(Text(verbatim: "Holt die Reise her"))
-        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("voyage.search.trip")
     }
 

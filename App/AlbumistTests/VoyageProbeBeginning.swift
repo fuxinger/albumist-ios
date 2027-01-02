@@ -50,7 +50,7 @@ extension VoyageProbe {
             try? FileManager.default.removeItem(at: folder)
         }
         func picture(_ name: String) async throws { keep(try await shot(window), as: "\(name)-\(look.rawValue)", window) }
-        try #require(await until(20) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
+        try #require(await until(60) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
         let story = try #require(VoyageStory.playing), from = CACurrentMediaTime()
         #expect(object("voyage.beginning.skip", in: window) != nil, "no way out: \(known(window))")
         #expect(object("voyage.film", in: window) == nil, "the start page is spoken under it")

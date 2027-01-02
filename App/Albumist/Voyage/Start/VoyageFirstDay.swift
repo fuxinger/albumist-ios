@@ -37,9 +37,12 @@ struct VoyageFirstDay: View {
     }
 
     var body: some View {
-        let now = now, high = screen.size.height / 874, isLarge = typeSize.isAccessibilitySize
+        let now = now, height = Double(screen.size.height), high = height / 874, isLarge = typeSize.isAccessibilitySize
         ZStack(alignment: .top) {
-            if !isLarge { silk.accessibilityHidden(true) }
+            if !isLarge {
+                // Pulled up, the thread is gone before one sees that it ends at this page's foot.
+                silk.accessibilityHidden(true).visualEffect { silk, proxy in silk.opacity(Self.stays(proxy, height, until: 0.3)) }
+            }
             // No scroll view of its own: it lies in the one with the earth. The largest letters get as large as the page can carry.
             ViewThatFits(in: .vertical) {
                 words(now)
@@ -49,6 +52,8 @@ struct VoyageFirstDay: View {
             }
             .padding(.top, isLarge ? screen.top : 184 * high)
             .padding(.bottom, screen.foot + screen.note + 26)
+            // And the words before they come between the two buttons at the top.
+            .visualEffect { words, proxy in words.opacity(Self.stays(proxy, height, until: 0.24)) }
         }
         .foregroundStyle(VoyageLook.words)
         .frame(width: screen.size.width, height: screen.size.height, alignment: .top)
@@ -57,6 +62,11 @@ struct VoyageFirstDay: View {
         .sheet(isPresented: $showsWays) { VoyageNeedsSheet().sheetSize(.short) }
         .task { await ask.refresh() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await ask.refresh() } } }
+    }
+
+    /// The earth rises: how much of this page is still to be seen, and until which share of the way.
+    nonisolated private static func stays(_ page: GeometryProxy, _ height: Double, until share: Double) -> Double {
+        1 - VoyageGlobe.smooth(-Double(page.frame(in: .scrollView(axis: .vertical)).minY) / max(height, 1), 0.02, share)
     }
 
     private func words(_ now: Now) -> some View {

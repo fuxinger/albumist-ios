@@ -23,7 +23,7 @@ final class SilkView: UIView {
     private var scene: @MainActor () -> SilkScene = { SilkScene() }
     private var step: (@MainActor (Double) -> Bool)?
     private var link: CADisplayLink?
-    private var began: Double?
+    private var clock = SilkClock()
     private var measured = SilkPace()
     private var isTilted = false
 
@@ -53,8 +53,8 @@ final class SilkView: UIView {
         changed()
     }
 
-    /// Asks `step` at every beat, with the seconds since the start, whether something still moves, and `scene` for the picture when it is drawn; false:
-    /// it rests after one more picture.
+    /// Asks `step` at every beat, with the seconds since the start (`SilkClock`), whether something still moves, and `scene` for the picture when it
+    /// is drawn; false: it rests after one more picture.
     func move(_ step: @escaping @MainActor (Double) -> Bool, scene: @escaping @MainActor () -> SilkScene) {
         stop()
         (self.step, self.scene) = (step, scene)
@@ -70,7 +70,7 @@ final class SilkView: UIView {
 
     func stop() {
         link?.invalidate()
-        (link, step, began) = (nil, nil, nil)
+        (link, step, clock) = (nil, nil, SilkClock())
         measured.rests()
     }
 
@@ -89,9 +89,8 @@ final class SilkView: UIView {
     /// Everything as it is at this time.
     func beats(at time: Double) {
         guard let step else { return }
-        let start = began ?? time
-        began = start
-        if !step(time - start) { stop() }
+        clock.goes(to: time)
+        if !step(clock.seconds) { stop() }
         layer.setNeedsDisplay()
     }
 

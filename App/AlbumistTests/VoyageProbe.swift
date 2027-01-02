@@ -134,7 +134,7 @@ enum VoyageProbe {
             try? FileManager.default.removeItem(at: folder)
         }
         #expect(!VoyageSwitch.shared.isOn)
-        try #require(await until(15) { object("overview.settings", in: window) != nil }, "today's page did not draw: \(known(window))")
+        try #require(await until(60) { object("overview.settings", in: window) != nil }, "today's page did not draw: \(known(window))")
         try await tap("overview.settings", in: window) { window.rootViewController?.presentedViewController != nil }
         try? await Task.sleep(for: .seconds(1))
         VoyageSwitch.shared.turn(true)

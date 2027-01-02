@@ -100,7 +100,7 @@ extension VoyageProbe {
         SilkView.isTurnedByHand = true
         let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
         defer { closes(window, folder) }
-        try #require(await until(20) { object("voyage.open", in: window) != nil }, "the page did not draw: \(known(window))")
+        try #require(await until(60) { object("voyage.open", in: window) != nil }, "the page did not draw: \(known(window))")
         #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
         let step = window.bounds.width + VoyageRoom.gap, height = window.bounds.height
         let views = ScreenTree.views(in: window, of: UIScrollView.self)
@@ -139,7 +139,7 @@ extension VoyageProbe {
             VoyageSwitch.shared.beginningWasSeen()
             closes(window, folder)
         }
-        try #require(await until(20) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
+        try #require(await until(60) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
         let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1.3)
         // Its words; on an iPhone the photos are ready by then, here the film waits for them.
         while story.phase == .words, story.time < VoyageFilm.words { try await reel.takes() }

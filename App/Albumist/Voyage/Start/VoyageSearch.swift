@@ -50,7 +50,11 @@ struct VoyageSearch: View {
         .environment(\.colorScheme, .dark)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
-        .toolbar { close }
+        .toolbar {
+            close
+            // „Zeig mir“ is the page's title: none in the bar.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        }
         .accessibilityAction(.escape) { dismiss() }
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -98,14 +102,13 @@ struct VoyageSearch: View {
                     .tracking(VoyageType.close * size)
                     .lineHeight(.exact(points: size))
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.top, isLow ? 4 : 18)
+                    .padding(.top, isLow ? 2 : 10)
                     .transition(.opacity)
             }
-            field.padding(.top, isShort && writes ? 0 : 12)
+            field.padding(.top, isShort && writes ? 0 : isLow ? 16 : 25)
         }
         .foregroundStyle(VoyageLook.words)
         .padding(.horizontal, 36)
-        .padding(.bottom, 4)
         .background(alignment: .bottom) {
             VoyageLineView(isTight: isTight, isCalm: reduceMotion)
                 .frame(height: VoyageLineView.height)
@@ -118,8 +121,10 @@ struct VoyageSearch: View {
 
     private var field: some View {
         let size = min(letters, 64), grey = VoyageLook.words.opacity(contrast == .increased ? 0.85 : 0.55)
+        // With the thread tight there is only the cursor on it.
+        let asked = isTight ? Color.clear : grey
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            TextField(text: $input.text, prompt: Text(verbatim: "einen Ort, ein Jahr …").foregroundStyle(grey)) {
+            TextField(text: $input.text, prompt: Text(verbatim: "einen Ort, ein Jahr …").foregroundStyle(asked)) {
                 Text(verbatim: "Suchen")
             }
             .font(VoyageType.font(size))

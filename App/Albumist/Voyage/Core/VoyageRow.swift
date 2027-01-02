@@ -89,6 +89,10 @@ struct VoyageRow: Sendable {
         var thread = VoyagePicture.Thread(way: silk.way, light: sink.light(light(index, index, at: place, sway)), shadow: Self.shadow(sway.tight), cover: cover)
         thread.glow = glow(silk.way, 0...silk.way.points.count - 1, of: page, sway, held: 0)
         if sink.isTurned { thread.glow.runs = thread.glow.runs.map(\.turned) }
+        if let from = silk.loose, let loose = sink.ground?.loose {
+            loose.run.map { thread.glow.runs.append(.init(at: from + (1 - from) * $0, strength: 0.8)) }
+            made.sparks.append(VoyageBreath.ember(at: silk.end, loose.flare, seen: loose.out * (silk.way.points.last?.alpha ?? 0)))
+        }
         made.threads.append(thread)
         made.sparks += lights(page, end: silk.end, seen: sink.ember)
         // Its place shines as it lands there, and again whenever a light comes to it over the earth.

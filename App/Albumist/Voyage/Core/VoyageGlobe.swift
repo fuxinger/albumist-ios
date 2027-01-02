@@ -104,7 +104,7 @@ struct VoyageGlobe: Hashable, Sendable {
     /// Of a place on a ball of radius 1 (`VoyageWeb.stops`).
     func sight(on ball: SIMD3<Double>) -> Sight { sight(of: ball, lifted: 0) }
 
-    private func sight(of point: SIMD3<Double>, lifted: Double) -> Sight {
+    func sight(of point: SIMD3<Double>, lifted: Double) -> Sight {
         let far = radius * (1 + lifted)
         return Sight(x: centre.x + far * (point * right).sum(), y: centre.y - far * (point * up).sum(), front: (point * back).sum())
     }
@@ -124,11 +124,11 @@ struct VoyageGlobe: Hashable, Sendable {
     }
 
     /// So far from the earth's middle as it is seen; 1: on its rim.
-    private func high(_ sight: Sight) -> Double { hypot(sight.x - centre.x, sight.y - centre.y) / radius }
+    func high(_ sight: Sight) -> Double { hypot(sight.x - centre.x, sight.y - centre.y) / radius }
 
     /// A bow that rises over the rim and comes down behind the earth would be a needle as long as one looks along it. It is lost in the haze up there then;
     /// its way down comes out of it the more one sees the bow from its side.
-    private func haze(over thread: [Sight]) -> [Double] {
+    func haze(over thread: [Sight]) -> [Double] {
         let high = thread.map { high($0) }
         var made = [Double](repeating: 1, count: thread.count), from = 0
         while let first = high[from...].firstIndex(where: { $0 > 1 }) {

@@ -71,6 +71,8 @@ struct VoyageSink: Hashable, Sendable {
         var way: SilkWay
         /// Where it ends in the photo, or where it leaves that.
         var end: SIMD2<Double>
+        /// Its free end has come out over the earth: from there on, in shares of the whole as a light runs along it (`SilkWay.depths`).
+        var loose: Double?
     }
 
     /// - Parameters:
@@ -87,6 +89,8 @@ struct VoyageSink: Hashable, Sendable {
             made.alpha *= isSeen
             return made
         }
+        let loose = isFree ? loose(points.count) : nil
+        if let loose, let out = ground?.loose.out { points = zip(points, loose).map { $0.mixed(with: $1, VoyageGlobe.smooth(out, 0, 0.08)) } }
         let end = points[points.count - 1].spot, begin = points[0]
         var seams: [SIMD2<Double>] = []
         if let last {
@@ -107,7 +111,8 @@ struct VoyageSink: Hashable, Sendable {
             guard let index = points.indices.min(by: { far($0) < far($1) }) else { continue }
             points = SilkWay.rounded(points, at: index, over: 44 * VoyageGlobe.smooth(share, 0.26, 0.6))
         }
-        return Silk(way: SilkWay(points: points), end: end)
+        let way = SilkWay(points: points)
+        return Silk(way: way, end: end, loose: loose.map { 1 - (SilkWay(points: $0).depths.last ?? 0) / max(way.depths.last ?? 1, 1e-6) })
     }
 
     /// So high the photo hangs over its place, in points.

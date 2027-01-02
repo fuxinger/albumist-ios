@@ -107,7 +107,7 @@ extension VoyageFilm {
 
     /// The silk lets go of the sentence and pulls: something hangs on it, far away in the dark. It comes nearer until it stands on the stage.
     func isPulledUp(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
-        let time = now.time - act.scene.from, share = stage.width / 402, gone = fades(act.scene, at: now.time), opens = VoyageGlobe.smooth(time, 4.3, 6.2)
+        let time = now.time - act.scene.from, share = stage.width / 402, gone = fades(act.scene, at: now.time), opens = VoyageGlobe.smooth(time, 5, 6.25)
         let bent = Score.softer(time, 0, 2.1), near = Score.softer(time, 2.3, 6.1), lit = VoyageGlobe.smooth(time, 1.9, 3.4)
         // It comes a little too near and sinks back, so its sides leave the screen while it is still quick: else one sees a box around it for a while.
         let comes = Score.softer(time, 2.3, 5.6), over = 1.02 - 0.02 * Score.softer(time, 4.9, 6.1), small = 0.42 * stage.width

@@ -174,7 +174,7 @@ final class VoyageEarth {
         }
         // Where the words begin: they slide away under the earth in the hand.
         let foot = order.sky.foot + (order.room.height + 60 - order.sky.foot) * alone
-        moved?(VoyageGround(globe: globe, web: web(at: number(of: goes)), foot: foot))
+        moved?(VoyageGround(globe: globe, web: web(at: number(of: goes)), foot: foot, loose: grasp?.loose ?? VoyageLoose()))
     }
 
     /// Its layer holds a picture of it: it takes the still one's place.
@@ -215,6 +215,8 @@ final class VoyageEarth {
     /// So much later; false: it rests.
     func beats(_ seconds: Double) -> Bool {
         guard brush != nil, let rests else { return false }
+        // Only the newest trip's silk ends on the earth.
+        grasp?.ends = goes == nil || goes == order?.stops.last?.trip ? web(at: number(of: goes)) : nil
         grasp?.beats(seconds, rests)
         if let now = grasp?.alone, now != alone { alone = now }
         stands()

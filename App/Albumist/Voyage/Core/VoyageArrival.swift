@@ -61,9 +61,9 @@ struct VoyageArrival: Hashable, Sendable {
         return 1 - left * (1 - VoyageGlobe.smooth(clock, Self.caught + 0.55, Self.caught + 1))
     }
 
-    /// How round its light still is: it comes as a glow, and reaches the corners only when its sides have left the screen. As a box with soft sides it
-    /// looked like a card somebody pushes in.
-    var round: Double { isCalm || kind == .runsAhead ? 0 : 1 - VoyageGlobe.smooth(clock, Self.caught + 0.3, Self.caught + 0.9) }
+    /// How round its light still is: it comes as a glow, and opens to the corners like an eye only when its sides have left the screen. As a box with
+    /// soft sides it looked like a card somebody pushes in.
+    var round: Double { isCalm || kind == .runsAhead ? 0 : 1 - VoyageGlobe.smooth(clock, Self.caught + 0.36, Self.caught + 1) }
 
     /// How tight the silk is, as in `VoyageSway`: it flies in half loose, tightens as it has the photo, and is let go while the photo still glides.
     var pull: Double {

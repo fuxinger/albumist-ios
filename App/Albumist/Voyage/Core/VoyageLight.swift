@@ -74,7 +74,8 @@ enum VoyageLightShader {
             float4 k = (float4(p - v.place.xy, v.place.xy + v.place.zw - p) + v.covers.z) / v.edges;
             k = smoothstep(0., 1., k + fray * step(1.5, v.edges) * smoothstep(0., .35, k));
             seen = k.x * k.y * k.z * k.w;
-            if (v.shape.x > 0.) seen *= mix(1., 1. - smoothstep(.30, 1.02, length((at - float2(.5, .47)) * 2.) + fray * .8), v.shape.x);
+            // A round light, and the less round it is the wider it opens, until it has the corners too.
+            if (v.shape.x > 0.) seen *= 1. - smoothstep(.30, 1.02, length((at - float2(.5, .47)) * 2.) + fray * .8 - 1.45 * (1. - v.shape.x));
             seen = mix(seen, 1., v.shape.w);
         }
         float3 c = photo.sample(s, in_, level(v.look.z)).rgb;

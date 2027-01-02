@@ -154,6 +154,8 @@ struct VoyageGround: Hashable, Sendable {
     var web: VoyageWeb
     /// From there on the words stand, in points of the page.
     var foot: Double
+    /// The thread's free end, while it hangs in the air over the earth in the hand.
+    var loose = VoyageLoose()
 
     /// Where the trip was that one is looking at.
     var spot: VoyageGlobe.Sight? { web.here.map(globe.sight(on:)) }

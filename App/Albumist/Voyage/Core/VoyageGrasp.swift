@@ -55,8 +55,14 @@ struct VoyageGrasp: Hashable, Sendable {
     /// How fast it goes into the hand.
     private var rise = 0.0
 
-    /// So long it waits for the finger to come again.
+    /// The thread's free end: once the finger has left and the earth stands, it comes out over that.
+    private(set) var loose = VoyageLoose()
+    /// The thread on the earth, if it ends there; nil: it goes on to the next trip.
+    var ends: VoyageWeb?
+
+    /// So long it waits for the finger to come again, and so long if there is something to see meanwhile.
     static let waits = 3.0
+    private var waits: Double { ends != nil && !isCalm ? VoyageLoose.comes + VoyageLoose.stays : Self.waits }
     /// Nearer than that it would be blurred.
     static let nearest = 2.4
     /// So much of the screen's width the whole earth takes, from its middle to its rim.
@@ -154,6 +160,7 @@ struct VoyageGrasp: Hashable, Sendable {
         switch phase {
         case .lies: return
         case .held:
+            loose.beats(seconds, isOut: false)
             rises(seconds)
             follows(rests)
             let now = SIMD2(stand.east, stand.north), keeps = exp(-seconds / 0.05)
@@ -167,14 +174,18 @@ struct VoyageGrasp: Hashable, Sendable {
             speed *= exp(-seconds / 0.7)
             let most = min(max(stand.near, 1), Self.nearest)
             stand.near = most + (stand.near - most) * exp(-seconds / 0.12)
+            let fast = max(abs(speed.x), abs(speed.y))
+            if let ends, !isCalm, stand.hold > 0.9, fast < 14 { loose.comes(of: ends, on: globe(rests)) }
+            loose.beats(seconds, isOut: true)
             // It waits from when it stands still.
-            phase = .left(max(abs(speed.x), abs(speed.y)) > 3 ? 0 : since + seconds)
-            if since + seconds >= Self.waits { lets() }
+            phase = .left(fast > 3 ? 0 : since + seconds)
+            if since + seconds >= waits { lets() }
         case .returns(let since, let takes, let from):
+            loose.beats(seconds, isOut: false)
             // First it turns, then it comes nearer, and the words with it.
             let gone = since + seconds, away = 1 - Self.softest(gone / takes / 0.76), left = 1 - Self.softest((gone / takes - 0.32) / 0.68)
             stand = Stand(hold: from.hold * left, east: remainder(from.east, 360) * away, north: from.north * away, near: 1 + (from.near - 1) * left)
-            if gone >= takes { stand = Stand() }
+            if gone >= takes { (stand, loose) = (Stand(), VoyageLoose()) }
             if isCalm { (stand.east, stand.north) = (from.east, from.north) }
             phase = gone >= takes ? .lies : .returns(gone, takes: takes, from: from)
         }

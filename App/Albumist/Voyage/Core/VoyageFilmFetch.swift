@@ -153,9 +153,9 @@ extension VoyageFilm {
         made.light = 1.25 * there * (1 - gone)
         made.bright = (0.6 + 0.4 * there) * (1 - 0.5 * gone) * (1 - 0.15 * back)
         made.soft = 1.5 * (1 - there) + 1.6 * gone
-        // The last dark at its sides goes as it arrives; one that hurries past has less time for that.
-        let whole = scene.stands + min(0.45, 0.5 * (scene.leaves - scene.stands)), least = 96 * gone * unit
-        let opens = VoyageGlobe.smooth(time, scene.caught + 0.55 * scene.comes, whole), sides = melting(fetch.place, opens: opens)
+        // Its light opens to the corners once its sides have left the stage; one that hurries past has less time for that.
+        let whole = scene.stands + min(0.6, 0.5 * (scene.leaves - scene.stands)), least = 96 * gone * unit
+        let opens = VoyageGlobe.smooth(time, scene.caught + 0.9 * scene.comes, whole), sides = melting(fetch.place, opens: opens)
         let soft = SIMD4(max(sides.x, least), max(sides.y, 110 * (far * size + gone) * unit), max(sides.z, least), 104 * (far * size + gone) * unit)
         made.edges = pointwiseMax(stage.edges * size, soft)
         made.oval = max(min(1, 1.2 * far), Self.round(scene, opens, at: time))
@@ -165,10 +165,10 @@ extension VoyageFilm {
         return made
     }
 
-    /// How round its light is: a glow as it comes (`opens`, as in `melting`) and one again as soon as it leaves; only while it stands it fills the stage.
+    /// How round its light is: a glow as it comes, which opens to the corners like an eye (`opens`), and closes again just before it draws back. So one
+    /// never sees a side of it on the stage.
     static func round(_ scene: VoyageTaleScore.Scene, _ opens: Double, at time: Double) -> Double {
-        max(1 - opens, scene.isLooped ? VoyageGlobe.smooth(back(scene, at: time), 0, 0.3)
-            : VoyageGlobe.smooth(time, scene.leaves, scene.leaves + 0.35 * scene.goes))
+        max(1 - opens, VoyageGlobe.smooth(time, scene.leaves - 0.34, scene.leaves + 0.1))
     }
 
     /// Its light goes out only once it has drawn back a good way.
@@ -181,7 +181,7 @@ extension VoyageFilm {
     /// last dark at its sides is there until the photo has arrived, and only then goes, like an eye that opens: so it never has an edge.
     /// Left, top, right.
     func melting(_ place: SIMD4<Double>, opens: Double) -> SIMD3<Double> {
-        let dark = 64 * (1 - opens) * place.z / 402
+        let dark = 18 * (1 - opens) * place.z / 402
         func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0) + dark, 0.24 * place.z) }
         return SIMD3(soft(place.x), soft(place.y), soft(stage.width - place.x - place.z))
     }

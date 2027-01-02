@@ -82,7 +82,8 @@ struct VoyageSinkTests {
                 let points = try #require(up.threads.last).way.points, near = points.filter { $0.alpha > 0.5 }.map { Self.far($0.spot, spot) }.min() ?? 99
                 // Where it goes on it turns in a round there.
                 #expect(near < (lies.rest.isFree ? 2 : 8), "\(scene.name), turned by \(turn): \(near) points beside its place at \(spot)")
-                if lies.rest.isFree, let end = points.last { #expect(Self.far(end.spot, spot) < 16, "\(scene.name), turned by \(turn): it ends at \(end.spot)") }
+                guard lies.rest.isFree, let end = points.last?.spot else { continue }
+                #expect(Self.far(end, spot) < 16, "\(scene.name), turned by \(turn): it ends at \(end)")
             }
         }
     }
@@ -228,7 +229,7 @@ struct VoyageSinkTests {
                                  (-22.9, -43.2), (64.1, -21.9), (55.7, 12.6), (13.8, 100.5), (21.3, -157.9), (38.7, -9.1)]
 
     /// How often a silk lies across itself.
-    private static func crossings(_ way: [SilkPoint]) -> Int {
+    static func crossings(_ way: [SilkPoint]) -> Int {
         let ends = stride(from: 0, to: way.count, by: 3).map { way[$0].spot }, steps = zip(ends, ends.dropFirst()).filter { far($0, $1) < 24 }
         func side(_ one: SIMD2<Double>, _ other: SIMD2<Double>, _ spot: SIMD2<Double>) -> Double {
             (other.x - one.x) * (spot.y - one.y) - (other.y - one.y) * (spot.x - one.x)

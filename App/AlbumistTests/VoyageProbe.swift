@@ -26,6 +26,9 @@ extension ScreenImageTests {
     func theNewStartPageInFullSharpness() async throws { try await VoyageProbe.sharp() }
 
     @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPagesLongestNames() async throws { try await VoyageProbe.sharp(named: VoyageProbe.longest) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
     func theSwitchTurnsTheAppAndBack() async throws { try await VoyageProbe.turn() }
 }
 
@@ -98,12 +101,15 @@ enum VoyageProbe {
     }
 
     /// Ten pictures as sharp as the iPhone shows them, to lay beside the draft: every trip, one between two photos, the earth and the search.
-    static func sharp() async throws {
+    /// `named`: only these trips, with other names.
+    static func sharp(named other: [String: String] = [:]) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
-        let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
+        let all = trips.filter { $0.value.photo != nil && $0.key != "florenz" }
+        let seven = other.isEmpty ? all : Dictionary(uniqueKeysWithValues: other.map { ($0.key, Trip(title: $0.value, photo: all[$0.key]?.photo)) })
+        let model = try model(in: folder, of: seven)
         let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
-        sharpness = 3
+        sharpness = other.isEmpty ? 3 : 2
         defer {
             sharpness = 2
             printPictures()
@@ -111,7 +117,7 @@ enum VoyageProbe {
             window.rootViewController = nil
             try? FileManager.default.removeItem(at: folder)
         }
-        try await Walk(window: window, look: .usual, model: model).sharp()
+        try await Walk(window: window, look: .usual, model: model).sharp(other.isEmpty ? "sharp" : "name")
     }
 
     /// Off: today's tabs. On in the settings, over them: the new page, and no sheet left. And back the same way.

@@ -52,12 +52,15 @@ enum VoyageType {
         var last: String
     }
 
-    /// Its lines, word after word; nil: one word alone is too wide.
+    /// Its lines, word after word, a new one also after a hyphen („Garmisch-Partenkirchen“), as the system sets it; nil: one word alone is too wide.
     private static func lines(of text: String, size: Double, in room: Double) -> [String]? {
         var made = [String]()
-        for word in text.split(separator: " ").map(String.init) {
-            guard width(of: word, size: size) <= room else { return nil }
-            if let line = made.last, width(of: line + " " + word, size: size) <= room { made[made.count - 1] = line + " " + word } else { made.append(word) }
+        for word in text.split(separator: " ") {
+            for (number, part) in word.split(separator: "-", omittingEmptySubsequences: false).enumerated() {
+                let part = part.endIndex < word.endIndex ? part + "-" : String(part), gap = number == 0 ? " " : ""
+                guard width(of: part, size: size) <= room else { return nil }
+                if let line = made.last.map({ $0 + gap + part }), width(of: line, size: size) <= room { made[made.count - 1] = line } else { made.append(part) }
+            }
         }
         return made
     }

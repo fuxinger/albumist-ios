@@ -167,10 +167,21 @@ extension VoyageProbe {
         }
 
         /// What is laid beside the draft.
-        func sharp() async throws {
+        func sharp(_ name: String = "sharp") async throws {
             try #require(await VoyageProbe.until(20) { isThere("voyage.open") }, "the page did not draw: \(known)")
             try await photos()
-            try await picture("sharp0")
+            try await picture("\(name)0")
+            if name == "sharp" { try await sharpBetween() }
+            let strip = try strip, last = strip.contentOffset.x
+            for number in 1..<model.voyageTrips.count {
+                try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 }
+                try await wait(1)
+                try await photos()
+                try await picture("\(name)\(number)")
+            }
+        }
+
+        private func sharpBetween() async throws {
             try await betweenTwoPhotos([:])
             let pull = try pull
             _ = await VoyageProbe.until(20) { live?.earth.still != nil }
@@ -180,13 +191,6 @@ extension VoyageProbe {
             pull.contentOffset.y = 0
             try await wait(1)
             try await search()
-            let strip = try strip, last = strip.contentOffset.x
-            for number in 1..<model.voyageTrips.count {
-                try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 }
-                try await wait(1)
-                try await photos()
-                try await picture("sharp\(number)")
-            }
         }
 
         /// The button „Frühere Reise“: the thread hears of every step of the way.

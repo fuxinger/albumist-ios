@@ -36,6 +36,11 @@ extension VoyageProbe {
         "newyork": Trip(title: "New York, September 2017", photo: "start-newyork"),
         "paris": Trip(title: "Paris, April 2015", photo: "start-paris")
     ]
+    /// Names that need two lines: after a space and after a hyphen.
+    static let longest = [
+        "rom": "Garmisch-Partenkirchen, September 2026", "island": "Vereinigte Arabische Emirate, Juni 2026", "lissabon": "Bosnien und Herzegowina, März 2024",
+        "paris": "Berchtesgadener Land, April 2015"
+    ]
     /// The same for the first opening, which finds Paris again after eight years.
     static let told = trips.merging(["kyoto": Trip(title: "Paris, November 2023", photo: "paris")]) { _, new in new }
 

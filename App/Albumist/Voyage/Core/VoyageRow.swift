@@ -257,7 +257,7 @@ struct VoyageRow: Sendable {
             made.threads.append(thread)
             if let end = way.points.last { made.sparks += lights(page, end: end.spot, seen: thread.solid) }
         }
-        guard let rise, let lies = VoyageSink(room: room, rise: rise, ground: ground).still(isFree: pages[low].rest.isFree) else { return }
+        guard let rise, let lies = VoyageSink(room: room, rise: rise, ground: ground).still(isFree: pages[low].rest.isFree), lies.solid > 0.01 else { return }
         var thread = VoyagePicture.Thread(way: lies.way, light: SilkLight(around: 0.94, lamp: 0.9, place: lies.end, reach: 120), shadow: Self.shadow())
         thread.solid = lies.solid
         made.threads.append(thread)

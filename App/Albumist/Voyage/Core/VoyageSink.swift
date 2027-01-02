@@ -76,52 +76,116 @@ struct VoyageSink: Hashable, Sendable {
     ///   - grown: so much of it has run into the photo, 0 to 1.
     func silk(_ lies: [SilkPoint], isFree: Bool, grown: Double = 1) -> Silk {
         guard lies.count > 8 else { return Silk(way: SilkWay(points: lies), end: lies.last?.spot ?? place) }
-        let comes = ground.flatMap { Ground($0.globe, $0.web.comes, rise) }, goes = isFree ? nil : ground.flatMap { Ground($0.globe, $0.web.goes, rise) }
-        let inside = inside(lies, isFree: isFree, on: comes?.heading(at: 1)), shown = max(Int(Double(inside.count) * grown), 4)
-        var points = inside.prefix(shown).map { point in
+        let comes = ground.flatMap { Ground($0.globe, $0.web.comes, rise, isComing: true) }, begins = begins(lies)
+        let (lying, last) = comes.map { $0.lying(below: begins) } ?? ([], nil)
+        let inside = inside(lies, from: begins, isFree: isFree, on: last.map { Self.line(from: $0.point.spot, to: begins) ?? $0.heading })
+        var points = inside.prefix(max(Int(Double(inside.count) * grown), 4)).map { point in
             var made = point
             made.alpha *= isSeen
             return made
         }
         let end = points[points.count - 1].spot, begin = points[0]
-        if let comes, let spot = ground?.spot {
-            let far = Self.lifts * hypot(begin.x - spot.x, begin.y - rise.onEarth(spot.y))
-            let (lying, last) = comes.lying(until: far), rises = Self.air(last, to: Joint(begin, Self.heading(points, at: 0)))
-            points = Self.turned(back: lying + rises, from: begin) + points
-            if let goes, grown >= 1 {
-                let leaves = points[points.count - 1], far = Self.lifts * hypot(leaves.x - spot.x, leaves.y - rise.onEarth(spot.y))
-                let (lying, first) = goes.lying(from: far)
-                let falls = Self.air(Joint(leaves, Self.heading(points, at: points.count - 1)), to: first)
+        var seams: [SIMD2<Double>] = []
+        if let last {
+            let rises = lying + Self.air(last, to: Joint(point: begin, heading: Self.heading(points, at: 0)))
+            points = Self.turned(back: rises, from: begin) + points
+            seams = [last.point.spot, begin.spot]
+            if !isFree, grown >= 1, let goes = ground.flatMap({ Ground($0.globe, $0.web.goes, rise, isComing: false) }) {
+                let leaves = points[points.count - 1], (lying, first) = goes.lying(below: leaves.spot)
+                let falls = Self.air(Joint(point: leaves, heading: Self.heading(points, at: points.count - 1)), to: first)
                 points += Self.turned(on: falls + lying, from: leaves)
+                seams += [leaves.spot, first.point.spot]
             }
         }
-        return Silk(way: SilkWay(points: points.map(faded)).evened(), end: end)
+        // Where its pieces meet it turns in a round.
+        points = SilkWay(points: points.map(faded)).evened().points
+        for seam in seams {
+            func far(_ index: Int) -> Double { hypot(points[index].x - seam.x, points[index].y - seam.y) }
+            guard let index = points.indices.min(by: { far($0) < far($1) }) else { continue }
+            points = SilkWay.rounded(points, at: index, over: 44 * VoyageGlobe.smooth(share, 0.26, 0.6))
+        }
+        return Silk(way: SilkWay(points: points), end: end)
     }
 
-    /// So much further back than the photo hangs away from its place, the silk leaves the ground.
-    private static let lifts = 0.4
+    /// So high the photo hangs over its place, in points.
+    private var hangs: Double { ground?.spot.map { max(rise.onEarth($0.y) - place.y, 0) } ?? room.height }
 
-    /// The silk in the photo: as that grows small its bends go, the fine ones first, and in the end only a short free end is left, which the air lifts a
-    /// little off the earth.
-    private func inside(_ lies: [SilkPoint], isFree: Bool, on heading: SIMD2<Double>?) -> [SilkPoint] {
-        let lens = lens, calm = VoyageGlobe.smooth(share, 0.26, 0.84), first = lies[0].spot
-        // The smaller the photo is, the more the silk comes into it from below: else it would be a little hook beside it.
-        let low = lens.place(middle + SIMD2(-0.16 * room.width, 0.20 * room.height)), from = lens.place(first) + (low - lens.place(first)) * calm
-        let line = lens.place(lies[lies.count - 1].spot) - from, on = heading ?? SIMD2(1, 0)
-        // Its end turns up from where the silk runs, by half a right angle at most.
-        let up = min(max(atan2(-on.y, on.x), -.pi), .pi), turn = on.x >= 0 ? min(max(0.9 - up, -0.8), 0.8) : max(min(.pi - 0.9 - up, 0.8), -0.8)
-        let rests = isFree ? SIMD2(cos(up + turn), -sin(up + turn)) * 13 : on * 4
-        let bends = (0..<SilkBends.count).map { lens.scale * pow(1 - calm, 1 + 0.35 * Double($0)) }
-        let wide = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9)
+    /// The smaller the photo is, the fewer bends its silk has.
+    private var calm: Double { VoyageGlobe.smooth(share, 0.26, 0.84) }
+
+    /// Where the silk comes into the photo. The smaller that is, the more it comes from below, else it would be a little hook beside it; and once the photo
+    /// lies on its place, there.
+    private func begins(_ lies: [SilkPoint]) -> SIMD2<Double> {
+        let lens = lens, high = 0.20 * room.height, hangs = hangs
+        let low = lens.place(middle + SIMD2(-0.16 * room.width, high) * (hangs / (hangs + high * lens.scale + 1)))
+        return lens.place(lies[0].spot) + (low - lens.place(lies[0].spot)) * calm
+    }
+
+    /// The silk in the photo: as that grows small it unrolls, the tight bends first, and in the end only a short free end is left, which the air lifts a
+    /// little off the earth. It is turned and never moved point by point: so it cannot fold.
+    private func inside(_ lies: [SilkPoint], from: SIMD2<Double>, isFree: Bool, on heading: SIMD2<Double>?) -> [SilkPoint] {
+        let lens = lens, calm = calm, ways = Self.unrolled(lies, by: calm, to: rests(lies, isFree: isFree, on: heading))
+        func wide(_ spots: [SIMD2<Double>]) -> Double { spots.reduce(0) { max($0, hypot($1.x - spots[0].x, $1.y - spots[0].y)) } }
+        let size = (wide(lies.map(\.spot)) * lens.scale * (1 - calm) + (isFree ? 14 : 4) * calm) / max(wide(ways), 1e-6)
+        let thin = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9)
         let fine = VoyageGlobe.smooth(share, 0.3, 0.95), behind = 1 - VoyageGlobe.smooth(share, 0.3, 0.6)
-        return SilkBends(lies).drawn(bends, line: line + (rests - line) * calm).map { point in
+        return zip(lies, ways).map { point, way in
             var made = point
-            (made.x, made.y) = (point.x + from.x - first.x, point.y + from.y - first.y)
-            made.width = point.width * near + (wide * min(point.width / 2, 1) - point.width * near) * fine
+            (made.x, made.y) = (from.x + way.x * size, from.y + way.y * size)
+            made.width = point.width * near + (thin * min(point.width / 2, 1) - point.width * near) * fine
             (made.blur, made.hidden) = (point.blur * lens.scale * (1 - fine), point.hidden * behind)
             (made.casts, made.lifted) = (point.casts * behind, point.lifted * lens.scale)
             return made
         }
+    }
+
+    /// Where it runs at its beginning and at its end when it is unrolled, as angles counted from the right over the top. It leans to the side to which it
+    /// runs in the photo; the smaller that is, the more it just goes on as it came up from the earth, and a free end turns up.
+    private func rests(_ lies: [SilkPoint], isFree: Bool, on heading: SIMD2<Double>?) -> SIMD2<Double> {
+        let side = lies[lies.count - 1].x >= lies[0].x ? 1.0 : -1
+        let high = isFree ? SIMD2(.pi / 2 - 0.2 * side, .pi / 2 - 0.9 * side) : SIMD2(repeating: side > 0 ? 0 : .pi)
+        guard let heading else { return high }
+        let comes = high.x + remainder(atan2(-heading.y, heading.x) - high.x, 2 * .pi), low = SIMD2(comes, comes + (isFree ? Self.turnsUp(heading) : 0))
+        // A silk that goes on lies over the top of its bow until the photo is down.
+        let lands = isFree ? VoyageGlobe.smooth(calm, 0.6, 1) : 1 - VoyageGlobe.smooth(hangs / (0.2 * room.height * lens.scale + 8), 0, 1)
+        return high + (low - high) * lands
+    }
+
+    /// So far a free end turns up from where its silk runs, in radians: to the side it runs to; straight up it goes on straight.
+    private static func turnsUp(_ on: SIMD2<Double>) -> Double {
+        let side = min(max(on.x / 0.35, -1), 1), up = remainder(.pi / 2 - 0.5 * side - atan2(-on.y, on.x), 2 * .pi)
+        return min(max(up, -1.1), 1.1) * (on.y > 0 ? min(abs(on.x) / 0.15, 1) : 1)
+    }
+
+    /// The same silk with less of its bends, from its first point on. 0: as it lies. 1: one bow, `rests` at its two ends.
+    private static func unrolled(_ lies: [SilkPoint], by calm: Double, to rests: SIMD2<Double>) -> [SIMD2<Double>] {
+        var turns: [Double] = [], sums = [0.0], steps: [Double] = []
+        for (one, next) in zip(lies, lies.dropFirst()) {
+            let way = atan2(one.y - next.y, next.x - one.x), last = turns.last ?? way
+            turns.append(last + remainder(way - last, 2 * .pi))
+            sums.append(sums[sums.count - 1] + turns[turns.count - 1])
+            steps.append(hypot(next.x - one.x, next.y - one.y))
+        }
+        let count = Double(turns.count), reach = 0.25 * count * VoyageGlobe.smooth(calm, 0, 0.6)
+        func sum(_ place: Double) -> Double {
+            let low = min(Int(place), turns.count - 1)
+            return sums[low] + turns[low] * (place - Double(low))
+        }
+        // The side to which it unrolls is the same all the way.
+        let middle = sums[turns.count] / count, whole = (((middle - (rests.x + rests.y) / 2) / (2 * .pi)).rounded()) * 2 * .pi
+        var made = [SIMD2(0.0, 0.0)]
+        for index in turns.indices {
+            let at = Double(index) + 0.5, low = max(at - reach, 0), high = min(at + reach, count)
+            let soft = high - low > 1 ? (sum(high) - sum(low)) / (high - low) : turns[index]
+            let turn = soft * (1 - calm) + (rests.x + (rests.y - rests.x) * at / count + whole) * calm
+            made.append(made[index] + SIMD2(cos(turn), -sin(turn)) * steps[index])
+        }
+        return made
+    }
+
+    private static func line(from: SIMD2<Double>, to until: SIMD2<Double>) -> SIMD2<Double>? {
+        let way = until - from, far = hypot(way.x, way.y)
+        return far > 1 ? way / far : nil
     }
 
     /// As wide as it is on the earth; a little finer where one holds the whole of it.
@@ -135,19 +199,16 @@ struct VoyageSink: Hashable, Sendable {
         var front = 1.0
         /// The earth's middle and radius on the screen.
         var ball: SIMD3<Double>?
-
-        init(_ point: SilkPoint, _ heading: SIMD2<Double>, front: Double = 1, ball: SIMD3<Double>? = nil) {
-            (self.point, self.heading, self.front, self.ball) = (point, heading, front, ball)
-        }
     }
 
     /// Between the ground and the photo: one bow, which leaves the one and comes into the other just as the silk runs there.
     private static func air(_ one: Joint, to other: Joint) -> [SilkPoint] {
-        let from = one.point.spot, until = other.point.spot, far = hypot(until.x - from.x, until.y - from.y)
-        let count = max(Int(far * 1.25 / 2.4), 3), hold = min(0.42 * far, 170), ground = one.ball == nil ? other : one
-        let first = from + one.heading * hold, second = until - other.heading * hold
+        let from = one.point.spot, until = other.point.spot, way = until - from, far = max(hypot(way.x, way.y), 1e-6)
+        let (begins, ends) = holds(turned(one.heading, from: way / far), turned(way / far, from: other.heading))
+        let first = from + one.heading * begins * far, second = until - other.heading * ends * far
+        let count = max(Int(far * (begins + ends + 0.6) / 2.4), 3), ground = one.ball == nil ? other : one
         // It swings a little to both sides, as silk does in still air.
-        let line = (until - from) / max(far, 1), beside = SIMD2(-line.y, line.x) * 0.055 * far
+        let line = (until - from) / max(far, 1), beside = SIMD2(-line.y, line.x) * 0.055 * max(far - 20, 0)
         return (1..<count).map { step in
             let share = Double(step) / Double(count), left = 1 - share
             let bow = from * (left * left * left) + first * (3 * left * left * share) + second * (3 * left * share * share) + until * (share * share * share)
@@ -166,15 +227,29 @@ struct VoyageSink: Hashable, Sendable {
         }
     }
 
-    /// The silk as it lies on the earth, on the screen now.
+    /// How long a bow's two handles have to be that it turns evenly, in shares of the way between its ends (John Hobby's rule for curves, 1986), for the
+    /// angles by which it leaves that way and comes back into it.
+    private static func holds(_ out: Double, _ back: Double) -> (Double, Double) {
+        let (out, back) = (min(max(out, -2.5), 2.5), min(max(back, -2.5), 2.5)), less = (3 - sqrt(5)) / 2
+        let uneven = sqrt(2) * (sin(out) - sin(back) / 16) * (sin(back) - sin(out) / 16) * (cos(out) - cos(back))
+        return ((2 + uneven) / (1 + (1 - less) * cos(out) + less * cos(back)) / 3, (2 - uneven) / (1 + (1 - less) * cos(back) + less * cos(out)) / 3)
+    }
+
+    /// From one direction to another one, in radians.
+    private static func turned(_ way: SIMD2<Double>, from other: SIMD2<Double>) -> Double {
+        atan2(other.x * way.y - other.y * way.x, (other * way).sum())
+    }
+
+    /// The silk as it lies on the earth, on the screen now: to the photo's place, or on from there.
     private struct Ground {
         let globe: VoyageGlobe
         let web: [VoyageWeb.Point]
         let points: [SilkPoint]
+        let isComing: Bool
 
-        init?(_ globe: VoyageGlobe, _ web: [VoyageWeb.Point], _ rise: VoyageRise) {
+        init?(_ globe: VoyageGlobe, _ web: [VoyageWeb.Point], _ rise: VoyageRise, isComing: Bool) {
             guard web.count > 2 else { return nil }
-            (self.globe, self.web) = (globe.seen(from: -rise.onEarth(0)), web)
+            (self.globe, self.web, self.isComing) = (globe.seen(from: -rise.onEarth(0)), web, isComing)
             points = self.globe.way(of: web, width: VoyageSink.wide(on: globe)).points.map { point in
                 var made = point
                 made.casts = 0.7
@@ -182,23 +257,25 @@ struct VoyageSink: Hashable, Sendable {
             }
         }
 
-        private func joint(_ index: Int) -> Joint {
-            Joint(points[index], VoyageSink.heading(points, at: index), front: globe.sight(on: web[index].place).front,
-                  ball: SIMD3(globe.centre.x, globe.centre.y, globe.radius))
+        /// What of it lies there, and where it leaves the ground for the photo, which has it at `hand`: the further back the higher that hangs, and
+        /// further still where it has to turn round for it, so that it goes up in a bow.
+        func lying(below hand: SIMD2<Double>) -> ([SilkPoint], Joint) {
+            let place = isComing ? points.count - 1 : 0, high = hypot(hand.x - points[place].x, hand.y - points[place].y)
+            let corner = index(back: 0.4 * high), way = hand - points[corner].spot, far = max(hypot(way.x, way.y), 1e-6)
+            let turn = acos(min(max((way * heading(corner)).sum() / far, -1), 1)), bow = min(8 + 0.35 * high, 46) * tan(min(turn, 2.3) / 2)
+            let index = index(back: max(0.4 * high + bow, 14))
+            var joint = Joint(point: points[index], heading: VoyageSink.heading(points, at: index))
+            (joint.front, joint.ball) = (globe.sight(on: web[index].place).front, SIMD3(globe.centre.x, globe.centre.y, globe.radius))
+            return (Array(isComing ? points[...index] : points[index...]), joint)
         }
 
-        func heading(at share: Double) -> SIMD2<Double> { VoyageSink.heading(points, at: Int(share * Double(points.count - 1))) }
+        /// Towards the photo's place.
+        private func heading(_ index: Int) -> SIMD2<Double> { VoyageSink.heading(points, at: index) * (isComing ? 1 : -1) }
 
-        /// From its beginning to so far before its last point, in points of the screen as if the earth were flat.
-        func lying(until far: Double) -> ([SilkPoint], Joint) {
-            let end = web[web.count - 1].along - far / globe.radius, last = min(max(web.lastIndex { $0.along <= end } ?? 0, 0), web.count - 1)
-            return (Array(points[...last]), joint(last))
-        }
-
-        /// From so far behind its first point to its end.
-        func lying(from far: Double) -> ([SilkPoint], Joint) {
-            let begin = web[0].along + far / globe.radius, first = min(max(web.firstIndex { $0.along >= begin } ?? .max, 0), web.count - 1)
-            return (Array(points[first...]), joint(first))
+        /// So far before the photo's place, or behind it where it goes on, in points of the screen as if the earth were flat.
+        private func index(back far: Double) -> Int {
+            let far = far / globe.radius
+            return isComing ? web.lastIndex { $0.along <= web[web.count - 1].along - far } ?? 0 : web.firstIndex { $0.along >= web[0].along + far } ?? web.count - 1
         }
     }
 

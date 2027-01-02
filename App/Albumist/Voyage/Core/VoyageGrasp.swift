@@ -174,7 +174,8 @@ struct VoyageGrasp: Hashable, Sendable {
             // First it turns, then it comes nearer, and the words with it.
             let gone = since + seconds, away = 1 - Self.softest(gone / takes / 0.76), left = 1 - Self.softest((gone / takes - 0.32) / 0.68)
             stand = Stand(hold: from.hold * left, east: remainder(from.east, 360) * away, north: from.north * away, near: 1 + (from.near - 1) * left)
-            if isCalm { (stand.east, stand.north, stand.near) = (from.east, from.north, 1) }
+            if gone >= takes { stand = Stand() }
+            if isCalm { (stand.east, stand.north) = (from.east, from.north) }
             phase = gone >= takes ? .lies : .returns(gone, takes: takes, from: from)
         }
     }

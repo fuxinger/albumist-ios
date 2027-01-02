@@ -104,23 +104,28 @@ struct VoyageSinkTests {
     func itMovesSmoothly() throws {
         for lies in Self.pulled.enumerated().filter({ $0.offset % 2 == 0 }).map(\.element) {
             let scene = Scene(lies)
-            var last: [SilkPoint] = [], shot: SIMD4<Double>?, rested = 0.0
+            var last: [SilkPoint] = [], shot: SIMD4<Double>?
             for step in 0...100 {
-                let share = Double(step) / 100, now = scene.picture(share), way = try #require(now.threads.last).way.points.filter { $0.alpha > 0.05 }
+                let share = Double(step) / 100, now = scene.picture(share), way = try #require(now.threads.last).way.points
+                func isSeen(_ point: SilkPoint) -> Bool { point.alpha > 0.3 && point.y < lies.plan.height && point.x > 0 && point.x < lies.plan.room.width }
                 if step > 1 {
-                    // Every eighth point of it lies near where the silk lay before.
-                    let moved = stride(from: 0, to: way.count, by: 8).map { index in last.map { Self.far($0.spot, way[index].spot) }.min() ?? 0 }.max() ?? 0
-                    #expect(moved < lies.plan.height * 0.05, "\(scene.name) at \(share): \(moved) pt")
+                    // Every eighth point of it that one sees lies near where the silk lay before.
+                    let moved = way.enumerated().filter { $0.offset % 8 == 0 && isSeen($0.element) }
+                        .map { here in last.map { Self.far($0.spot, here.element.spot) }.min() ?? 0 }.max() ?? 0
+                    #expect(moved < lies.plan.height * 0.03, "\(scene.name) at \(share): \(moved) pt")
                 }
                 if let old = shot, let new = now.shots.first?.place {
                     let off = Self.far(SIMD2(old.x + old.z / 2, old.y + old.w / 2), SIMD2(new.x + new.z / 2, new.y + new.w / 2))
                     #expect(off < lies.plan.height * 0.03 && abs(old.w - new.w) < lies.plan.height * 0.03, "\(scene.name) at \(share): the photo jumps")
                 }
                 (last, shot) = (way, now.shots.first?.place)
-                let turns = zip(way, way.dropFirst()).filter { Self.far($0.spot, $1.spot) > 0.3 }.map { atan2($1.y - $0.y, $1.x - $0.x) }
-                let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
-                if step == 0 { rested = sharpest }
-                #expect(sharpest < max(rested * 1.3, 0.3), "\(scene.name) at \(share) has a corner: \(sharpest), at rest \(rested)")
+                // Over two points of it, which are four points of the screen, it turns by less than a third of a right angle, where one sees it.
+                let turns = zip(way, way.dropFirst()).map { atan2($1.y - $0.y, $1.x - $0.x) }
+                let sharpest = zip(turns, turns.dropFirst()).enumerated().filter { isSeen(way[$0.offset]) }
+                    .map { (at: $0.offset, by: abs(remainder($0.element.0 - $0.element.1, 2 * .pi))) }.max { $0.by < $1.by }
+                // A loop that is pulled shut is a point for a moment, in the small photo, whose light flares up there.
+                let point = way[sharpest?.at ?? 0], isShut = try !lies.rest.isFree && share > 0.7 && Self.far(point.spot, scene.spot(share)) < 90
+                #expect(sharpest?.by ?? 0 < (isShut ? 1.6 : 0.52), "\(scene.name) at \(share) has a corner: \(sharpest?.by ?? 0) at \(point)")
             }
         }
     }

@@ -1,18 +1,29 @@
 #if ALBUMIST_OWNER
 import CoreText
 import SwiftUI
+import Synchronization
 import UIKit
 
 /// The letters of the new start page (A299): Cormorant Garamond, as the draft has them. Its figures stand as high as the capitals. It is free (SIL Open
 /// Font License, `VoyageTypeLicense`); the file holds only the letters that are needed here.
 enum VoyageType {
-    private static let name = "CormorantGaramond-Medium"
+    private static let names = (usual: "CormorantGaramond-Medium", strong: "CormorantGaramond-Bold")
+    /// As strong as the person wants letters: „Fetter Text“ in the iPhone's settings.
+    private static let isStrong = Mutex(false)
+    private static var name: String { isStrong.withLock { $0 } ? names.strong : names.usual }
+
+    /// Said before any page draws or measures a word (`VoyageRoot`).
+    static func draws(strong: Bool) -> Bool {
+        isStrong.withLock { $0 = strong }
+        return strong
+    }
+
     /// Made known to this app once, when the first word is set. false: Apple's own letters with serifs stand in.
-    private static let isThere: Bool = {
+    private static let isThere: Bool = [names.usual, names.strong].allSatisfy { name in
         guard let file = Bundle.main.url(forResource: name, withExtension: "ttf") else { return false }
         CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
         return UIFont(name: name, size: 12) != nil
-    }()
+    }
 
     /// Whose letters: these, or Apple's own, with serifs (New York) and without (San Francisco). Theirs are larger at the same size.
     enum Face: Sendable { case own, serif, sans }

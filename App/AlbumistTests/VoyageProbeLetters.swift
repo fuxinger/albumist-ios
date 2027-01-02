@@ -10,8 +10,8 @@ extension ScreenImageTests {
 }
 
 extension VoyageProbe {
-    /// The first sentence, a trip and the search, as sharp as the iPhone shows them: in the letters they have, and in Apple's own two, with serifs and
-    /// without („Schau auch mal was bei Apple für den Design Award die perfekt Schrift ist“, Fuchs, 2 January 2027).
+    /// The first sentence, a trip and the search, as sharp as the iPhone shows them: in the letters they have, the same ones with „Fetter Text“, and in
+    /// Apple's own two, with serifs and without („Schau auch mal was bei Apple für den Design Award die perfekt Schrift ist“, Fuchs, 2 January 2027).
     static func letters() async throws {
         defer {
             VoyageType.trial = nil
@@ -19,7 +19,7 @@ extension VoyageProbe {
             printPictures()
         }
         sharpness = 3
-        for (face, name) in [(VoyageType.Face.own, "own"), (.serif, "serif"), (.sans, "sans")] {
+        for (face, name) in [(VoyageType.Face.own, "own"), (.own, "strong"), (.serif, "serif"), (.sans, "sans")] {
             VoyageType.trial = face
             for isFirstDay in [true, false] { try await letters(name, isFirstDay) }
         }
@@ -30,7 +30,8 @@ extension VoyageProbe {
         let model = try model(in: folder)
         if isFirstDay { model.snapshot = nil } else { givesTiles(model, to: "paris", from: ["start-paris", "paris"]) }
         // Nobody looks for what stands in front in a photo: here only the letters count.
-        let window = try open(VoyageRoot(photos: FreePhotos(), front: front(.largest)), model), page = Walk(window: window, look: .usual, model: model)
+        let root = VoyageRoot(photos: FreePhotos(), front: front(.largest)).environment(\.legibilityWeight, name == "strong" ? .bold : .regular)
+        let window = try open(root, model), page = Walk(window: window, look: .usual, model: model)
         defer {
             window.isHidden = true
             window.rootViewController = nil
@@ -43,7 +44,7 @@ extension VoyageProbe {
             return
         }
         try #require(await until(60) { page.isThere("voyage.open") }, "the page did not draw: \(page.known)")
-        #expect(UIFont(name: "CormorantGaramond-Medium", size: 12) != nil, "the own letters are not there, the system's stand in")
+        for file in ["Medium", "Bold"] { #expect(UIFont(name: "CormorantGaramond-\(file)", size: 12) != nil, "no \(file): the system's letters stand in") }
         try await page.photos()
         try await page.picture("letters-\(name)-trip")
         try await page.asks(for: "Paris")

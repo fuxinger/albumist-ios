@@ -14,6 +14,8 @@ struct VoyageRoot: View {
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
+    /// „Fetter Text“ in the iPhone's settings.
+    @Environment(\.legibilityWeight) private var weight
     @State private var navigator = Navigator()
     @State private var width = 0.0
     @State private var backdrop: VoyageBackdrop
@@ -25,8 +27,10 @@ struct VoyageRoot: View {
 
     var body: some View {
         // Read here, not in the sheet's binding (as in `MainTabs`).
-        let purchase = model.quickCreatePurchase
+        let purchase = model.quickCreatePurchase, isStrong = VoyageType.draws(strong: weight == .bold)
         NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)) }
+            // Every word is drawn and measured anew with the other letters.
+            .id(isStrong)
             .background(VoyageFootMeasure(backdrop: backdrop))
             .showsQuickCreateBanner()
             .environment(backdrop)

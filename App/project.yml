@@ -228,9 +228,11 @@ schemes:
       targets:
         Albumist: all
         AlbumistTests: [test]
+        AlbumistUITests: [test]
     test:
       targets:
         - AlbumistTests
+        - AlbumistUITests
       gatherCoverageData: false
   AlbumistUI:
     build:

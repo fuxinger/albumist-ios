@@ -54,10 +54,24 @@ extension AppModel {
         return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
     }
 
-    /// The search on the thread (`VoyageSearch`): a word that is none yet is searched as the library knows it.
-    func voyageSearch(_ found: SearchResult, beside completions: [SearchSuggestion], for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
-        guard let ask = VoyageAsk(found, beside: completions, for: text) else { return (found, nil) }
-        return (await search(ask.whole), ask)
+    /// The search on the thread (`VoyageSearch`): a word that is none yet is searched as the library knows it, and of all it can become the first
+    /// one is taken that leads to a trip: „Ba“ is Barcelona, not the trees at home.
+    func voyageSearch(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
+        let asks = VoyageAsk.all(found, beside: await searchSuggestions(for: text, limit: 40), for: text)
+        guard let first = asks.first else { return (found, nil) }
+        let trips = voyageTrips.map(\.assetIDs)
+        // A whole sentence is asked once: the search may take the iPhone's own language model for it (`search`).
+        for ask in asks.prefix(text.split(whereSeparator: \.isWhitespace).count < 3 ? 8 : 1) {
+            let found = await search(ask.whole)
+            guard !Task.isCancelled else { break }
+            if await Self.leads(found.ids, to: trips) { return (found, ask) }
+        }
+        return (await search(first.whole), first)
+    }
+
+    @concurrent
+    nonisolated private static func leads(_ found: [AssetID], to trips: [Set<AssetID>]) async -> Bool {
+        found.contains { photo in trips.contains { $0.contains(photo) } }
     }
 
     /// The trips in which a search found something (`VoyageOrder.found`), worked out off the main thread.

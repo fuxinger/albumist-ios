@@ -141,7 +141,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             var found = await model.search(text)
             #if ALBUMIST_OWNER
-            if input.hasOwnField { (found, input.ask) = await model.voyageSearch(found, beside: completions, for: text) }
+            if input.hasOwnField { (found, input.ask) = await model.voyageSearch(found, for: text) }
             #endif
             guard !Task.isCancelled else { return }
             // A word the completions continue is still being typed, never "nicht erkannt" (P3-13).

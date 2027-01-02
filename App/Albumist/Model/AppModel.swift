@@ -4875,9 +4875,9 @@ final class AppModel {
     }
 
     /// Completions for the word being typed, from the user's own places, topics and albums.
-    func searchSuggestions(for query: String) async -> [SearchSuggestion] {
+    func searchSuggestions(for query: String, limit: Int = 6) async -> [SearchSuggestion] {
         let index = await searchIndex()
-        return index.suggestions(for: query)
+        return index.suggestions(for: query, limit: limit)
     }
 
     /// Starting points for the empty search field, from the user's own library.

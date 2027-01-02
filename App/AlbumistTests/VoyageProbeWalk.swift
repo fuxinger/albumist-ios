@@ -336,7 +336,9 @@ extension VoyageProbe.Walk {
         let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
         let line = ScreenTree.views(in: window, of: SilkView.self).first { $0.floor == nil }
         #expect(field.becomeFirstResponder())
-        try await wait(1.6)
+        // The first keyboard of a Mac takes its time.
+        let isTight = await VoyageProbe.until(8) { (line?.pace.pictures ?? 0) > 5 && line?.isMoving == false }
+        #expect(isTight, "the line stays loose")
         print("VOYAGE_FACT \(look) the line tightens: \(line?.pace.line ?? "no thread")")
         try await picture("searchTight")
         field.insertText("Me")

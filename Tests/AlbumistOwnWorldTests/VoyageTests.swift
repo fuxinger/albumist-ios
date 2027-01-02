@@ -70,7 +70,10 @@ struct VoyageAskTests {
         }, calendar: Fixture.calendar)
     }()
 
-    private static func ask(_ text: String) -> VoyageAsk? { VoyageAsk(index.search(text), beside: index.suggestions(for: text), for: text) }
+    private static func asks(_ text: String, in index: SearchIndex = index) -> [VoyageAsk] {
+        VoyageAsk.all(index.search(text), beside: index.suggestions(for: text, limit: 40), for: text)
+    }
+    private static func ask(_ text: String) -> VoyageAsk? { asks(text).first }
 
     /// „Ro“ finds nothing, but Rom is there: it is what is searched, and the rest of it stands behind what is typed.
     @Test func aWordThatIsNoneYetGoesOn() throws {
@@ -84,6 +87,25 @@ struct VoyageAskTests {
         #expect(Self.ask("mun")?.rest(after: "mun") == "chen")
         let middle = try #require(Self.ask("Parten"))
         #expect(middle.rest(after: "Parten")?.trimmingCharacters(in: .whitespaces) == "Garmisch-Partenkirchen" && middle.rest(after: "Partenk") == nil)
+    }
+
+    /// „Me“ with a hundred photos of the sea and three of Meran: the place comes first, the sea after it. „me“ is a word of its own too, which the
+    /// search passes over: with it the page stayed empty (Mac run 53223391831).
+    @Test func aPlaceComesBeforeEverythingElse() {
+        let index = SearchIndex(facts: (0..<103).map { number in
+            var fact = AssetFacts(asset: AssetSnapshot(id: AssetID("photo-\(number)"), kind: .image, creationDate: Fixture.date("2024-05-10"),
+                                                       location: number < 3 ? Fixture.Places.rome : nil))
+            if number < 3 {
+                fact.place = PlaceComponents(isoCountryCode: "IT", country: "Italien", locality: "Meran")
+                fact.placeSource = .gpsReverseGeocoded
+            } else {
+                fact.categories["nature.sea"] = .certain
+            }
+            return fact
+        }, calendar: Fixture.calendar)
+        let words = Self.asks("Me", in: index).map(\.word)
+        #expect(index.suggestions(for: "Me").first?.label == "Meer" && words.first == "Meran" && words.contains("Meer"), "\(words)")
+        #expect(Self.asks("Meran", in: index).isEmpty)
     }
 
     @Test(arguments: ["Rom", "Rom ", "Italien", "R", "xyzzy", "Ro ", ""]) func aWholeWordOrAnUnknownOneDoesNot(text: String) {

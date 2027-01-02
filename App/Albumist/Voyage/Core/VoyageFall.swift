@@ -22,9 +22,12 @@ enum VoyageFall {
 
         /// Where it is at a height. Over the screen it goes on to where it leaves the photo (`start`).
         func x(at y: Double, from start: SIMD2<Double>) -> Double {
-            let over = max(spot.y - y, 0) / high, x = spot.x + bow * sin(min(2.45 * over, 2.7))
+            let over = max(spot.y - y, 0) / high, x = spot.x + bow * sin(Self.turned(2.45 * over))
             return x + (start.x - x) * VoyageGlobe.smooth(over, 1, max((spot.y - start.y) / high, 1.4))
         }
+
+        /// It swings out and most of the way back; higher up it comes to rest there, without a corner.
+        private static func turned(_ way: Double) -> Double { way < 2.2 ? way : 2.75 - 0.55 * exp((2.2 - way) / 0.55) }
     }
 
     /// The photo's thread, whose end goes down to the earth. `points`: where it lies now; `spot`: the place on the earth once the page is up.
@@ -61,6 +64,11 @@ enum VoyageFall {
         return made
     }
 
+    /// Pulled up, the page's thread comes out of the photo over it, and is lost only under the clock, as in the draft.
+    static func lost(_ way: SilkWay, _ share: Double, in room: VoyageRoom) -> SilkWay {
+        way.lost(above: room.top - 68, whole: room.top - 24, by: VoyageGlobe.smooth(share, 0.55, 0.9))
+    }
+
     /// The earth is turned and the place goes behind it: the thread goes with it.
     static func seen(_ spot: VoyageGlobe.Sight?) -> Double { spot.map { VoyageGlobe.smooth($0.front, 0.02, 0.2) } ?? 0 }
 
@@ -75,8 +83,7 @@ enum VoyageFall {
             let along = Double(index) / 220, y = start.y + line.y * along
             return SilkPoint(x: hang.x(at: y, from: start), y: y, width: width(long * (1 - along)))
         }
-        let way = SilkRun(points).drawn(.init(tip: grown)).fading(over: 90).shimmering()
-            .lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(rise.share, 0.55, 0.9))
+        let way = lost(SilkRun(points).drawn(.init(tip: grown)).fading(over: 90).shimmering(), rise.share, in: room)
         let light = SilkLight(around: 0.9, lamp: 1.1, place: start + line * 0.6, reach: 180)
         var made = VoyagePicture.Thread(way: way, light: light, shadow: VoyageRow.shadow(0, rise.share))
         made.solid = seen(spot)

@@ -214,7 +214,7 @@ struct VoyageRow: Sendable {
             let cover = page.photo.flatMap { photo in
                 behind > 0 && page.rest.isBehind ? VoyagePicture.Cover(photo: photo.name, place: frame(page, at: place, up: up), part: photo.part) : nil
             }
-            let silk = SilkWay(points: way).lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(share, 0.55, 0.9))
+            let silk = VoyageFall.lost(SilkWay(points: way), share, in: room)
             var thread = VoyagePicture.Thread(way: silk, light: light, shadow: Self.shadow(sway.tight, share), cover: cover)
             thread.part = first...tip
             thread.solid = isFalling ? 1 - VoyageGlobe.smooth(share, 0.5, 0.9) * (1 - VoyageFall.seen(spot)) : 1
@@ -244,11 +244,11 @@ struct VoyageRow: Sendable {
         var made: [VoyagePicture.Thread] = []
         for (index, seen) in [(low, 1 - next), (high, next)] where seen > 0.01 {
             let page = pages[index]
-            let way = SilkWay(points: page.rest.points.map { point in
+            let way = VoyageFall.lost(SilkWay(points: page.rest.points.map { point in
                 var made = point
                 (made.y, made.turn) = (point.y - up, point.turn + page.turn)
                 return made
-            }).lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(rise?.share ?? 0, 0.55, 0.9))
+            }), rise?.share ?? 0, in: room)
             let place = SIMD4(0, -up, room.width, room.height)
             var light = page.rest.light
             light.place.y -= up

@@ -158,7 +158,7 @@ struct VoyageFallTests {
             let hangs = thread.way.points.filter { $0.y > lies.plan.room.top && $0.y < scene.spot.y }, out = hangs.map { abs($0.x - scene.spot.x) }.max() ?? 0
             #expect(out > min(18, 0.1 * (scene.spot.y - lies.plan.room.top)) && out < 60, "\(name): \(out) points beside its place")
             // Above, in the clock's row, nothing of it hangs.
-            #expect(thread.way.points.allSatisfy { $0.y > lies.plan.room.top - 38 || $0.alpha < 0.02 }, "\(name)")
+            #expect(thread.way.points.allSatisfy { $0.y > lies.plan.room.top - 68 || $0.alpha < 0.02 }, "\(name)")
         }
     }
 
@@ -166,7 +166,7 @@ struct VoyageFallTests {
     func itMovesSmoothly(isCalm: Bool) throws {
         for lies in Self.pulled {
             let scene = Scene(lies, isCalm: isCalm), name = "\(lies.kind), \(lies.plan.height)"
-            var last: [SilkPoint] = []
+            var last: [SilkPoint] = [], rested = 0.0
             for step in 0...100 {
                 let share = Double(step) / 100, way = try #require(scene.picture(share).threads.last).way.points
                 if last.count == way.count {
@@ -178,7 +178,8 @@ struct VoyageFallTests {
                 last = way
                 let seen = way.filter { $0.alpha > 0.05 }, turns = zip(seen, seen.dropFirst()).map { atan2($1.y - $0.y, $1.x - $0.x) }
                 let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
-                #expect(sharpest < 0.5, "\(name) at \(share) folds: \(sharpest)")
+                if step == 0 { rested = sharpest }
+                #expect(sharpest < max(rested, 0.085) * 1.05, "\(name) at \(share) has a corner: \(sharpest), at rest \(rested)")
             }
         }
     }

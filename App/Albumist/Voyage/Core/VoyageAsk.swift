@@ -12,11 +12,14 @@ struct VoyageAsk: Hashable, Sendable {
     /// The word alone.
     var word: String
 
-    /// nil: the search understood the word that is being typed, or nothing goes on from it.
-    init?(_ found: SearchResult, beside completions: [SearchSuggestion], for text: String) {
-        // A word that a completion goes on from is no longer among those nobody understood (`SearchResult.beside`).
-        guard let first = completions.first, found.beside(completions, for: text).tokens.count < found.tokens.count else { return nil }
-        (typed, whole, word) = (text, first.completion, first.label)
+    /// All it can become, the places before everything else: one looks for trips here. The one is taken that leads to a trip (`AppModel.voyageSearch`).
+    /// None: the search understood the word that is being typed, or nothing goes on from it.
+    static func all(_ found: SearchResult, beside completions: [SearchSuggestion], for text: String) -> [VoyageAsk] {
+        // A word that a completion goes on from is no longer among those nobody understood (`SearchResult.beside`). „Me“ and „In“ are words, but of the
+        // kind the search passes over („show me“): alone they are the beginning of Meer and Indien.
+        guard found.tokens.isEmpty || found.beside(completions, for: text).tokens.count < found.tokens.count else { return [] }
+        let places = completions.filter(\.isPlace), others = completions.filter { !$0.isPlace }
+        return (places + others).map { VoyageAsk(typed: text, whole: $0.completion, word: $0.label) }
     }
 
     /// What stands faintly behind the text in the field: „m“ behind „Ro“, also while one types on. A word that begins otherwise („klein“, „Mein
@@ -27,5 +30,9 @@ struct VoyageAsk: Hashable, Sendable {
         }
         return text == typed ? "   " + word : nil
     }
+}
+
+private extension SearchSuggestion {
+    var isPlace: Bool { kind == .place || kind == .country }
 }
 #endif

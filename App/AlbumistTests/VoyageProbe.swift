@@ -43,7 +43,9 @@ enum VoyageProbe {
 
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
-        let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.locale, Locale(identifier: "de_DE")))
+        // A window of a test does not count as in front by itself (run 53223391831: the thread did not answer the hand).
+        let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.scenePhase, .active)
+            .environment(\.locale, Locale(identifier: "de_DE")))
         if look == .largest { host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }
         if look == .contrast { host.traitOverrides.accessibilityContrast = .high }
         window.rootViewController = host

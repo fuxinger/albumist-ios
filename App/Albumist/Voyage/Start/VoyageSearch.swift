@@ -10,6 +10,7 @@ struct VoyageSearch: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .largeTitle) private var title: CGFloat = 62
     @ScaledMetric(relativeTo: .title) private var letters: CGFloat = 42
     @State private var input = SearchInput(hasOwnField: true)
@@ -48,7 +49,9 @@ struct VoyageSearch: View {
         .containerBackground(for: .navigation) { ground }
         .environment(\.colorScheme, .dark)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .navigationBarBackButtonHidden()
+        .toolbar { close }
+        .accessibilityAction(.escape) { dismiss() }
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .onGeometryChange(for: Double.self) { Double($0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom) } action: { height = max(height, $0) }
@@ -58,6 +61,17 @@ struct VoyageSearch: View {
         // A route took the person elsewhere (`SearchInput.leftInCode`), or another page lies on this one.
         .onChange(of: input.keyboardAway) { writes = false }
         .onDisappear { writes = false }
+    }
+
+    /// Where the magnifier was, it closes again. Pulled down or to the side the page goes as well (the system's zoom).
+    private var close: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            VoyageRound { dismiss() } sign: { Image(systemName: "xmark").font(.system(size: 17)).imageScale(.medium) }
+                .accessibilityLabel(Text(verbatim: "Suche schließen"))
+                .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Suche schließen") } icon: { Image(systemName: "xmark") } }
+                .accessibilityIdentifier("voyage.search.close")
+        }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     /// The photo the person came from, far away in the dark.

@@ -38,7 +38,7 @@ struct VoyageLooseTests {
         }
     }
 
-    private static func isSeen(_ point: SilkPoint) -> Bool { point.alpha > 0.25 && point.x > 0 && point.x < 402 && point.y > 100 && point.y < 830 }
+    private static func isSeen(_ point: SilkPoint) -> Bool { point.alpha > 0.25 && point.x > 10 && point.x < 392 && point.y > 60 && point.y < 850 }
 
     /// Wherever one turned the earth, one calm bow hangs over it: it ends in sight, has no narrow bend, and hardly ever lies across the silk on the ground.
     @Test(arguments: [1, 1.5, 2.4]) func itHangsInOneCalmBow(near: Double) throws {
@@ -48,7 +48,7 @@ struct VoyageLooseTests {
             let thread = try #require(this.picture(loose).threads.last).way.points, tip = try #require(thread.last)
             #expect(thread.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width > 0 && $0.width < 16 }, "\(this.name)")
             if !Self.isSeen(tip) { lost += 1 }
-            if VoyageSinkTests.crossings(thread) > 1 { crossed += 1 }
+            if VoyageSinkTests.crossings(thread.filter { $0.alpha > 0.2 }) > 0 { crossed += 1 }
             // Near the eye one sees it from above: there it turns in wide rounds only.
             let close = thread.filter { $0.width > 5 }
             for index in stride(from: 8, to: close.count - 8, by: 4) {
@@ -58,8 +58,8 @@ struct VoyageLooseTests {
                 #expect(turn < 1e-3 || long / turn > 24, "\(this.name): a bend of only \(long / turn) points at \(here)")
             }
         }
-        #expect(lost <= 4, "\(lost) of 100 end where nobody sees it")
-        #expect(crossed <= 10, "\(crossed) of 100 cross more than once")
+        #expect(lost <= 1, "\(lost) of 100 end where nobody sees it")
+        #expect(crossed <= 1, "\(crossed) of 100 cross themselves")
     }
 
     /// The finger leaves: it comes out. The finger comes again: it slips back at once. Never does it jump, and back at the trip nothing of it is left.

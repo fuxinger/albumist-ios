@@ -83,7 +83,9 @@ struct VoyageLoose: Hashable, Sendable {
             return turns.flatMap { turn in [-1.0, 1].map { Aim(place: place, turn: turn, side: $0, near: near) } }.map { aim in
                 let way = seen(globe.way(ofLoose: Self.way(from: here, on, aim, at: comes + stays), 1, count: 160, width: 2.6, near: near))
                 let crossed = Double(crossings(way, ground) + crossings(way, way) / 2)
-                let odd = (abs(aim.turn) > .pi ? 1.0 : 0) + (aim.turn * aim.side > 0.15 ? 1.5 : 0) + (way[way.count - 1] == nil ? 1 : 0)
+                // Its tip, with the little light: always to be seen, and never at the screen's edge. The earth stands in the screen's middle.
+                let isSeen = way[way.count - 1].map { abs($0.x - globe.centre.x) < globe.centre.x - 14 && abs($0.y - globe.centre.y) < globe.centre.y - 70 }
+                let odd = (abs(aim.turn) > .pi ? 1.0 : 0) + (aim.turn * aim.side > 0.15 ? 1.5 : 0) + (isSeen == true ? 0 : 2)
                 return (aim, 3 * crossed + odd + beside)
             }
         }

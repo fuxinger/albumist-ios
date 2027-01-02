@@ -73,17 +73,26 @@ struct VoyageLoose: Hashable, Sendable {
     private static let curl = 1.6
 
     /// Of the ways it could take the one on which one sees it cross the silk on the ground least, and itself: then the one that turns least, and to the
-    /// other side at its end than at its beginning, like an S.
+    /// other side at its end than at its beginning, like an S. Where each of them crosses something it may swing beside the middle too.
     private static func calmest(of web: VoyageWeb, on globe: VoyageGlobe, _ near: Double) -> Aim? {
         guard let here = web.here, let on = web.runsOut else { return nil }
-        let front = VoyageGlobe.vector(globe.middle), left = VoyageGlobe.cross(here, on), turn = atan2((front * left).sum(), (front * on).sum())
-        let turns = abs(turn) > 1.9 ? [turn, turn - (turn > 0 ? 2 : -2) * .pi] : [turn], ground = seen(globe.way(of: web.comes).points.reversed())
-        func reasons(_ aim: Aim) -> Double {
-            let way = seen(globe.way(ofLoose: Self.way(from: here, on, aim, at: comes + stays), 1, count: 160, width: 2.6, near: near))
-            let crossed = Double(crossings(way, ground) + crossings(way, way) / 2)
-            return 3 * crossed + (abs(aim.turn) > .pi ? 1 : 0) + (aim.turn * aim.side > 0.15 ? 1.5 : 0) + (way[way.count - 1] == nil ? 1 : 0)
+        let front = VoyageGlobe.vector(globe.middle), left = VoyageGlobe.cross(here, on), ground = seen(globe.way(of: web.comes).points.reversed())
+        /// Both ways round and to both sides over this place, each with what speaks against it.
+        func ways(over place: SIMD3<Double>, _ beside: Double = 0) -> [(aim: Aim, against: Double)] {
+            let turn = atan2((place * left).sum(), (place * on).sum()), turns = abs(turn) > 1.9 ? [turn, turn - (turn > 0 ? 2 : -2) * .pi] : [turn]
+            return turns.flatMap { turn in [-1.0, 1].map { Aim(place: place, turn: turn, side: $0, near: near) } }.map { aim in
+                let way = seen(globe.way(ofLoose: Self.way(from: here, on, aim, at: comes + stays), 1, count: 160, width: 2.6, near: near))
+                let crossed = Double(crossings(way, ground) + crossings(way, way) / 2)
+                let odd = (abs(aim.turn) > .pi ? 1.0 : 0) + (aim.turn * aim.side > 0.15 ? 1.5 : 0) + (way[way.count - 1] == nil ? 1 : 0)
+                return (aim, 3 * crossed + odd + beside)
+            }
         }
-        return turns.flatMap { turn in [-1.0, 1].map { Aim(place: front, turn: turn, side: $0, near: near) } }.min { reasons($0) < reasons($1) }
+        var all = ways(over: front)
+        if all.allSatisfy({ $0.against >= 3 }) {
+            let east = VoyageGlobe.unit(SIMD3(-front.y, front.x, 1e-9)), north = VoyageGlobe.cross(front, east)
+            for way in [east, -east, north, -north] { all += ways(over: VoyageGlobe.unit(front + way * (0.6 / near)), 1) }
+        }
+        return all.min { $0.against < $1.against }?.aim
     }
 
     /// Every third point, from where the two silks part; nil: one does not see it.
@@ -134,7 +143,7 @@ struct VoyageLoose: Hashable, Sendable {
         let whole = Double(way.count - 1) * step, wave = (time - waves.from) / waves.takes * (whole + 0.3)
         for index in way.indices {
             let along = Double(index) * step, off = (along - wave) / 0.16, loose = VoyageGlobe.smooth(along, 0, 0.1)
-            let high = 0.14 * VoyageGlobe.smooth(along, 0, 0.55) + 0.08 * VoyageGlobe.smooth(along / whole, 0.5, 1) + 0.012 * sin(1.1 * time - 1.7 * along)
+            let high = 0.19 * VoyageGlobe.smooth(along, 0, 0.7) + 0.09 * VoyageGlobe.smooth(along / whole, 0.5, 1) + 0.014 * sin(1.1 * time - 1.7 * along)
             way[index].lift = loose * (high * VoyageGlobe.smooth(time - 0.5 * along, 0, 1.6) + (time > waves.from ? 0.05 * exp(-off * off) : 0)) / near
         }
     }
@@ -181,7 +190,7 @@ extension VoyageGlobe {
             let sight = sight(of: Self.unit(one.place + (next.place - one.place) * share), lifted: lift), near = sight.front * (1 + lift)
             let seen = (sight.front > 0 ? 1 : Self.smooth(high(sight), 1, 1.02)) * (haze[low] + (haze[low + 1] - haze[low]) * share)
             let off = hypot(sight.x - lamp.x, sight.y - lamp.y) / radius, sheen = 1 + 0.24 * sin(at * 0.16) + 0.16 * sin(at * 0.41 + 1.3)
-            let thick = 1 + 2.9 * Self.smooth(near, 0.15, 1.2) * Self.smooth(at * step, 0.05, 0.7)
+            let thick = 1 + 4.6 * Self.smooth(near, 0.1, 1.3) * Self.smooth(at * step, 0.05, 1)
             let ends = 0.06 + 0.94 * pow(min(max(long - at, 0) * step / 0.42, 1), 0.62)
             return SilkPoint(x: sight.x, y: sight.y, width: width * thick * ends, alpha: seen * (0.5 + 0.5 * Self.smooth(near, -0.3, 0.5)),
                              light: (0.5 + 0.42 * exp(-2 * off * off)) * sheen, turn: SilkYarn.turns(along: at * step * radius / much, width: width * 2.2),

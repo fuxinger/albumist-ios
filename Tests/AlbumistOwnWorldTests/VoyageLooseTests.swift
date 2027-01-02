@@ -46,7 +46,7 @@ struct VoyageLooseTests {
         for number in 0..<100 {
             let this = Case(number, near: near), loose = VoyageLoose(of: this.web, on: this.globe, near: near, out: 1, time: 6)
             let thread = try #require(this.picture(loose).threads.last).way.points, tip = try #require(thread.last)
-            #expect(thread.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width > 0 && $0.width < 12 }, "\(this.name)")
+            #expect(thread.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width > 0 && $0.width < 16 }, "\(this.name)")
             if !Self.isSeen(tip) { lost += 1 }
             if VoyageSinkTests.crossings(thread) > 1 { crossed += 1 }
             // Near the eye one sees it from above: there it turns in wide rounds only.

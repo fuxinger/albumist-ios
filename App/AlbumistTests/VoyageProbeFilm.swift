@@ -32,7 +32,7 @@ final class VoyageReel {
     private let began = CACurrentMediaTime()
     private var longest = 0.0
 
-    /// `megabits` a second: a log carries about nine megabytes of it.
+    /// `megabits` a second: a log carries about 8.5 megabytes of it (3,000 lines).
     init(of window: UIWindow, megabits: Double) throws {
         func even(_ length: CGFloat) -> CGFloat { (length * 0.75).rounded() * 2 }
         (self.window, size) = (window, CGSize(width: even(window.bounds.width), height: even(window.bounds.height)))
@@ -92,12 +92,12 @@ final class VoyageReel {
         count += 1
     }
 
-    /// A Mac writes the film beside all else it does there: while the app looks through its photos it took no picture for more than five seconds (run
-    /// 53235300550).
+    /// A Mac writes the film beside all else it does there: while the app looks through its photos it took no picture for up to 53 seconds (runs
+    /// 53235300550, 53238238291).
     private func waits() async throws {
         let from = CACurrentMediaTime()
         while !input.isReadyForMoreMediaData {
-            let isStuck = writer.status != .writing || CACurrentMediaTime() - from > 120
+            let isStuck = writer.status != .writing || CACurrentMediaTime() - from > 180
             try #require(!isStuck, "no film after \(count) pictures: \(writer.status.rawValue) \(String(describing: writer.error))")
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -118,6 +118,14 @@ final class VoyageReel {
 }
 
 extension VoyageProbe {
+    /// A film is watched in German only. The English pass before it shows that it begins: both in full take more than the 41 minutes of a proof.
+    private static func isShown(_ reel: VoyageReel) async throws -> Bool {
+        if tongue == "voyage-de" { return true }
+        try await reel.runs(1)
+        try await reel.ends(as: "\(tongue)-begins.mp4")
+        return false
+    }
+
     /// The start page as one opens the app: the photo comes, three trips back, one from far away that the thread fetches, and up to the earth.
     static func pageMoves() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
@@ -133,6 +141,7 @@ extension VoyageProbe {
         let strip = try #require(views.max { $0.contentSize.width < $1.contentSize.width })
         let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
         let reel = try VoyageReel(of: window, megabits: 2.6)
+        guard try await isShown(reel) else { return }
         try await reel.runs(3.2)
         for _ in 0..<3 {
             // The finger draws it a good half of the way and lets go.
@@ -181,7 +190,8 @@ extension VoyageProbe {
             closes(window, folder)
         }
         try #require(await until(60) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
-        let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1.3)
+        let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1)
+        guard try await isShown(reel) else { return }
         // Its words; on an iPhone the photos are ready by then, here the film waits for them.
         while story.phase == .words, story.time < VoyageFilm.words { try await reel.takes() }
         try #require(await until(150) { story.score != nil || story.phase == .over }, "no photos came")

@@ -8,9 +8,9 @@ import AlbumistCore
 @Suite("The earth in the hand")
 struct VoyageGraspTests {
     /// iPhone 18 Pro, iPhone SE, and the largest iPhone.
-    private static let rooms = [VoyageScreen(size: CGSize(width: 402, height: 874), top: 116, foot: 34),
-                                VoyageScreen(size: CGSize(width: 375, height: 667), top: 74), VoyageScreen(size: CGSize(width: 440, height: 956), top: 116, foot: 34)]
-        .map { VoyageGrasp.Room($0) }
+    private static let rooms = [(402.0, 874.0, 116.0), (375, 667, 74), (440, 956, 116)].map { wide, high, top in
+        VoyageGrasp.Room(VoyageScreen(size: CGSize(width: wide, height: high), top: top, foot: high > 700 ? 34 : 0))
+    }
     private static let beat = 1 / 120.0
 
     private static func rests(_ room: VoyageGrasp.Room, _ place: GeoCoordinate = VoyageGlobeTests.places[0]) -> VoyageGlobe {

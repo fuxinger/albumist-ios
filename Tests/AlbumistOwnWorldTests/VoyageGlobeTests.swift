@@ -114,7 +114,8 @@ struct VoyageGlobeTests {
                 let end = aim.sight(of: place)
                 for from in globes {
                     let low = aim.risen(from: from, 0, away: -16), high = aim.risen(from: from, 1, away: -16), there = high.sight(of: place)
-                    #expect(low == from.seen(east: -16).wider(VoyageGlobe.near(0)) && hypot(there.x - end.x, there.y - end.y) < 1e-6 && high.radius == aim.radius)
+                    #expect(low == from.seen(east: -16).wider(VoyageGlobe.near(0)))
+                    #expect(hypot(there.x - end.x, there.y - end.y) < 1e-6 && high.radius == aim.radius)
                     for share in [0.5, 0.6, 0.8] {
                         let sight = aim.risen(from: from, share, away: -16).sight(of: place)
                         #expect(sight.front > 0.2 && sight.x > 10 && sight.x < screen.size.x - 10, "\(place) at \(share): \(sight), \(end)")

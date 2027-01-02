@@ -70,10 +70,7 @@ struct SilkPictureTests {
         let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: SilkMachine.format, width: width, height: height, mipmapped: false)
         form.usage = [.renderTarget, .shaderRead]
         let target = try #require(machine.device.makeTexture(descriptor: form)), buffer = try #require(machine.queue.makeCommandBuffer())
-        let moment = machine.moment(scene, on: screen), light = isFloor || isAlone ? machine.light(moment, in: SilkField(), with: buffer) : nil
-        machine.pass(on: target, isSolid: isFloor, with: buffer) { pen in
-            if isFloor { machine.draw(photosOf: moment, lit: light, with: pen) } else { machine.draw(silkOf: moment, lit: light, isAlone: isAlone, with: pen) }
-        }
+        machine.draw(isFloor ? .floor : isAlone ? .alone : .top, of: machine.moment(scene, on: screen), in: SilkField(), on: target, with: buffer)
         buffer.commit()
         buffer.waitUntilCompleted()
         #expect(buffer.error == nil)
@@ -323,6 +320,19 @@ extension SilkPictureTests {
         let alone = VoyagePicture(threads: [.init(way: way, light: SilkLight())], sparks: [.init(place: SIMD2(150, 150), reach: 12, strength: 1)])
         let bytes = try Self.drawn(SilkScene(picture: alone), isAlone: true, screen, machine).bytes, spark = (450 * 600 + 450) * 4
         #expect(bytes[spark + 2] > 240 && bytes[spark + 3] > 240 && bytes[(450 * 600 + 300) * 4 + 3] < 60, "the single light is missing, or covers all")
+    }
+
+    /// Pulled up the photo hangs over the earth: it lies on the page's top sheet then, and nothing of it is left on the floor.
+    @Test func aPhotoThatSinksLiesOverThePage() async throws {
+        let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3), space = CGColorSpaceCreateDeviceRGB()
+        let plain = try #require(Self.image([UInt8](repeating: 128, count: 64 * 64 * 4), 64, 64, space)?.cgImage)
+        var picture = VoyagePicture(shots: [.init(photo: "grey", place: SIMD4(0, 0, 200, 150))])
+        picture.isAbove = true
+        let scene = SilkScene(picture: picture, prints: ["grey": try #require(SilkPrint(plain, on: machine))])
+        let floor = try Self.drawn(scene, isFloor: true, screen, machine).bytes, top = try Self.drawn(scene, screen, machine).bytes
+        #expect(stride(from: 0, to: floor.count, by: 4).allSatisfy { floor[$0] == 0 && floor[$0 + 1] == 0 && floor[$0 + 2] == 0 }, "a rest is on the floor")
+        let photo = (225 * 600 + 300) * 4, below = (750 * 600 + 300) * 4
+        #expect(top[photo + 3] > 250 && top[photo + 1] > 60 && top[below + 3] == 0, "\(top[photo..<photo + 4]), \(top[below..<below + 4])")
     }
 }
 #endif

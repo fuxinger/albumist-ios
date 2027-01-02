@@ -15,10 +15,15 @@ struct VoyageBreathTests {
     }
 
     /// Where the silk shines brightest, and how much.
-    private func brightest(_ picture: VoyagePicture) throws -> (spot: SIMD2<Double>, along: Int, much: Double) {
+    private struct Shine {
+        var along: Int
+        var much: Double
+    }
+
+    private func brightest(_ picture: VoyagePicture) throws -> Shine {
         let thread = try #require(picture.threads.first), part = try #require(thread.part), shines = thread.way.shining(thread.glow)
         let best = try #require(part.max { shines[$0] < shines[$1] })
-        return (thread.way.points[best].spot, best - part.lowerBound, shines[best])
+        return Shine(along: best - part.lowerBound, much: shines[best])
     }
 
     @Test("It comes in with the silk, runs along it and lights up its free end, once, warm and soft")

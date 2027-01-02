@@ -227,9 +227,10 @@ extension VoyageProbe {
             let isDrawn = await VoyageProbe.until(20) { live?.earth.still != nil }
             print("VOYAGE_FACT \(look) \(VoyageEarth.reportLine), below \(pull.contentSize.height - height)")
             try #require(isDrawn, "the earth was not drawn")
-            let still = live?.earth.still?.cgImage, row = (still?.dataProvider?.data as Data?)?.prefix((still?.width ?? 0) * 4)
-            #expect(row?.isEmpty == false && row?.allSatisfy { $0 == 0 } == true, "the glow over the earth ends with an edge")
-            for part in look == .usual ? [0.2, 0.45, 0.7] : [0.45] {
+            let earth = live?.earth, still = earth?.still?.cgImage, top = Int((earth?.order?.top ?? 0) * (earth?.order?.scale ?? 0))
+            let row = (still?.dataProvider?.data as Data?)?.dropFirst(top * (still?.bytesPerRow ?? 0)).prefix((still?.width ?? 0) * 4)
+            #expect(row?.isEmpty == false && row?.allSatisfy { $0 == 0 } == true, "the glow over the earth ends with an edge at \(top)")
+            for part in look == .usual ? [0.3, 0.55, 0.8] : [0.55] {
                 pull.contentOffset.y = height * part
                 try await wait(0.6)
                 try await picture("pull\(Int(part * 100))")
@@ -241,7 +242,7 @@ extension VoyageProbe {
             try await wait(1.5)
             try await picture("below")
             print("VOYAGE_FACT \(look) under the photo: \(known)")
-            if look == .usual { isLargeEnough(["voyage.trips", "voyage.albums", "voyage.history"]) }
+            if look == .usual { isLargeEnough(["voyage.trips", "voyage.albums", "voyage.settings"]) }
             let rest = pull.contentSize.height - height * 2
             guard rest > 1 else { return }
             pull.contentOffset.y = height + rest
@@ -253,36 +254,52 @@ extension VoyageProbe {
 
         private var live: VoyageEarthLive? { ScreenTree.views(in: window, of: VoyageEarthLive.self).first }
 
-        /// As a finger does: taken, turned a little at every beat, let go.
+        /// As a finger does: taken, drawn over the screen, let go. What stands under it makes room, and comes again when it was left alone.
         func turnsTheEarth() async throws {
             let live = try #require(live, "no earth"), earth = live.earth
-            try #require(await VoyageProbe.until(15) { earth.brush != nil }, "nothing to turn it with")
+            try #require(await VoyageProbe.until(15) { earth.canBeTaken }, "nothing to turn it with")
             #expect(earth.isLive, "it rose without being drawn anew")
-            let before = try #require(earth.globe).middle.longitude
-            live.isTaken()
-            for _ in 0..<60 {
-                live.isTurned(by: 4)
+            let before = try #require(earth.globe), from = CGPoint(x: window.bounds.width * 0.3, y: window.bounds.height * 0.34)
+            live.isTaken(at: from)
+            for step in 1...70 {
+                live.isMoved(to: CGPoint(x: from.x + Double(step) * 2.4, y: from.y + Double(step) * 0.8))
                 try await wait(0.016)
             }
-            live.isLeft(at: 900)
-            try await wait(0.2)
-            try await picture("turned")
-            try await wait(3)
-            let after = try #require(earth.globe).middle.longitude
-            print("VOYAGE_FACT the earth turned from \(before) to \(after), \(earth.brush?.textures.megabytes ?? 0) MB: \(live.pace.line)")
-            #expect(remainder(before - after, 360) > 20, "it did not turn")
+            try await wait(0.4)
+            try await picture("inHand")
+            let held = try #require(earth.globe)
+            #expect(earth.alone > 0.95 && remainder(before.middle.longitude - held.middle.longitude, 360) > 20, "it did not turn: \(held)")
+            live.isTaken(at: CGPoint(x: held.centre.x, y: held.centre.y), by: 2)
+            for _ in 0..<40 {
+                live.isMoved(to: CGPoint(x: held.centre.x, y: held.centre.y), near: 1.018)
+                try await wait(0.016)
+            }
+            try await picture("near")
+            #expect(try #require(earth.globe).radius > held.radius * 1.7, "two fingers bring it no nearer")
+            live.isLeft()
+            let isBack = await VoyageProbe.until(20) { earth.isStill }, after = try #require(earth.globe)
+            print("VOYAGE_FACT the earth stood at \(before.middle), in the hand at \(held.middle), then \(after.middle): \(live.pace.line)")
+            #expect(isBack && earth.alone == 0 && abs(after.radius - before.radius) < 0.5, "it does not go back: \(after)")
+            try await wait(0.5)
+            try await picture("handBack")
         }
     }
 }
 
 // What the page opens, and what comes over it.
 extension VoyageProbe.Walk {
-    /// The ways under the earth, there and back.
+    /// The ways under the earth, there and back, and from „Alben“ on to the suggestions and the history.
     func rows() async throws {
-        for row in ["voyage.trips", "voyage.suggestions", "voyage.albums", "voyage.history", "voyage.settings"] {
+        for row in ["voyage.trips", "voyage.albums", "voyage.settings"] {
             try await tap(row) { pages == 2 }
             try await wait(1)
             try await picture(String(row.dropFirst(7)))
+            for further in row == "voyage.albums" ? ["albums.ideas", "albums.history"] : [] {
+                try await tap(further) { pages == 3 }
+                try await wait(1)
+                try await picture(String(further.dropFirst(7)))
+                try await goBack(to: 2)
+            }
             try await goBack(to: 1)
         }
         let pull = try pull

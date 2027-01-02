@@ -183,8 +183,7 @@ enum VoyageProbe {
             lays(try SilkPictureTests.picture(scene, silk.bounds.size, isAlone: silk.floor == nil, machine), for: silk)
         }
         for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) where live.earth.isLive {
-            guard var scene = live.earth.scene, let globe = live.earth.globe else { continue }
-            scene.globe = globe
+            guard let scene = live.earth.seen else { continue }
             lays(live.earth.brush?.picture(scene).map { UIImage(cgImage: $0) }, for: live)
         }
         return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }

@@ -54,8 +54,9 @@ struct VoyageRow: Sendable {
         if let rise, rise.way < 0 { return picture(at: place, sway).stretched(by: -rise.way, height: room.height) }
         var made = VoyagePicture()
         guard let first = pages.first?.number, let last = pages.last?.number else { return made }
-        if let rise, rise.way > 0, !isCalm {
-            sunk(pages[min(max(Int(place.rounded()), first), last) - first], at: place, sway, VoyageSink(room: room, rise: rise, ground: ground), &made)
+        let sink = rise.map { VoyageSink(room: room, rise: $0, ground: ground) }
+        if let sink, sink.rise.way > 0, !isCalm {
+            sunk(pages[min(max(Int(place.rounded()), first), last) - first], at: place, sway, sink, &made)
             return made
         }
         let low = min(max(Int(place.rounded(.down)), first), last), high = min(max(Int(place.rounded(.up)), low), last)
@@ -65,7 +66,7 @@ struct VoyageRow: Sendable {
             made.shade = shade(pages[low - first], pages[high - first], over, up: up)
         }
         guard !isCalm else {
-            still(low - first, high - first, over, rise, ground, &made)
+            still(low - first, high - first, over, sink, &made)
             return made
         }
         silk(way, at: place, sway, &made)
@@ -240,8 +241,8 @@ struct VoyageRow: Sendable {
     }
 
     /// Reduce Motion: each photo has its own thread, and they melt as the photos do. The one on the earth lies there as that comes.
-    private func still(_ low: Int, _ high: Int, _ over: Double, _ rise: VoyageRise?, _ ground: VoyageGround?, _ made: inout VoyagePicture) {
-        let up = max(rise?.way ?? 0, 0), next = low == high ? 0 : Self.melted(over)
+    private func still(_ low: Int, _ high: Int, _ over: Double, _ sink: VoyageSink?, _ made: inout VoyagePicture) {
+        let up = max(sink?.rise.way ?? 0, 0), next = low == high ? 0 : Self.melted(over)
         for (index, seen) in [(low, 1 - next), (high, next)] where seen > 0.01 && up < room.height {
             let page = pages[index], way = VoyageLens(aside: SIMD2(0, -up)).place(SilkWay(points: page.rest.points.map { point in
                 var made = point
@@ -257,11 +258,11 @@ struct VoyageRow: Sendable {
             made.threads.append(thread)
             if let end = way.points.last { made.sparks += lights(page, end: end.spot, seen: thread.solid) }
         }
-        guard let rise, let lies = VoyageSink(room: room, rise: rise, ground: ground).still(isFree: pages[low].rest.isFree), lies.solid > 0.01 else { return }
+        guard let sink, sink.lies > 0.01, let lies = sink.still(isFree: pages[low].rest.isFree) else { return }
         var thread = VoyagePicture.Thread(way: lies.way, light: SilkLight(around: 0.94, lamp: 0.9, place: lies.end, reach: 120), shadow: Self.shadow())
-        thread.solid = lies.solid
+        thread.solid = sink.lies
         made.threads.append(thread)
-        made.sparks = [VoyageBreath.ember(at: lies.end, 0.2, seen: lies.solid)]
+        made.sparks = [VoyageBreath.ember(at: lies.end, 0.2, seen: sink.lies)]
     }
 }
 

@@ -275,7 +275,8 @@ struct VoyageSink: Hashable, Sendable {
         /// So far before the photo's place, or behind it where it goes on, in points of the screen as if the earth were flat.
         private func index(back far: Double) -> Int {
             let far = far / globe.radius
-            return isComing ? web.lastIndex { $0.along <= web[web.count - 1].along - far } ?? 0 : web.firstIndex { $0.along >= web[0].along + far } ?? web.count - 1
+            guard isComing else { return web.firstIndex { $0.along >= web[0].along + far } ?? web.count - 1 }
+            return web.lastIndex { $0.along <= web[web.count - 1].along - far } ?? 0
         }
     }
 
@@ -348,13 +349,16 @@ struct VoyageSink: Hashable, Sendable {
 
 extension VoyageSink {
     /// Reduce Motion: nothing flies. The photo goes as the page does, and the silk lies on the earth, which comes out of the dark.
-    func still(isFree: Bool) -> (way: SilkWay, solid: Double, end: SIMD2<Double>)? {
-        guard let ground, rise.way > 0 else { return nil }
+    func still(isFree: Bool) -> Silk? {
+        guard let ground else { return nil }
         let globe = ground.globe.seen(from: -rise.onEarth(0)), web = ground.web.comes + (isFree ? [] : ground.web.goes.dropFirst())
         let points = globe.way(of: web, width: Self.wide(on: globe)).points
         guard let spot = globe.way(of: ground.web.comes, width: Self.wide(on: globe)).points.last?.spot else { return nil }
         let way = SilkWay(points: points.map(faded))
-        return ((isFree ? way.tapered() : way).shimmering(), VoyageGlobe.smooth(share, 0.35, 0.8), spot)
+        return Silk(way: (isFree ? way.tapered() : way).shimmering(), end: spot)
     }
+
+    /// So much of that silk is there.
+    var lies: Double { VoyageGlobe.smooth(share, 0.35, 0.8) }
 }
 #endif

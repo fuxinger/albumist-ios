@@ -144,7 +144,7 @@ struct VoyageBelow: View {
                 .accessibilityIdentifier("voyage.world.title")
             rows.padding(.top, isLow ? 8 : 28)
         }
-        // The largest letters get the room: „Rückgängig“ is one word.
+        // The largest letters get the room: „Einstellungen“ is one word.
         .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
         .padding(.bottom, below)
         .frame(minHeight: height - sky.foot, alignment: .bottom)
@@ -166,9 +166,7 @@ struct VoyageBelow: View {
         VStack(spacing: 0) {
             if showsAccess { row("Fotos freigeben", nil, "voyage.access", action: onNeeds) }
             row("Alle Reisen", trips, "voyage.trips") { Navigator.push(.areaProposals(.trips), on: navigator) }
-            row("Album-Vorschläge", model.voyageOpenAlbums, "voyage.suggestions") { Navigator.push(.moreAlbums(withTrips: false), on: navigator) }
             row("Alben", model.voyageOwnAlbums, "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
-            row("Verlauf und Rückgängig", nil, "voyage.history") { Navigator.push(.history, on: navigator) }
             row("Einstellungen", nil, "voyage.settings") { Navigator.push(.voyage(VoyageEntry(place: .settings)), on: navigator) }
         }
     }

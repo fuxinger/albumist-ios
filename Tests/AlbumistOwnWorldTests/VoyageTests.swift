@@ -265,17 +265,22 @@ struct VoyageRootSourceTests {
         #expect(start.contains("strip.holds()") && start.contains("strip.fetches()"))
     }
 
-    /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.
+    /// The first screen shows one trip; trips, albums and the settings are two taps away: the globe or a pull, then a row under the earth. What belongs
+    /// to the albums stands on their page: the suggestions, and „Verlauf und Rückgängig“ as in today's app.
     @Test func theRowsUnderTheEarthLeadToTodaysPages() throws {
-        let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history",
-                                    "VoyageEntry(place: .settings)", "action: onNeeds"],
+        let ways = ["VoyageBelow": [".areaProposals(.trips)", "VoyageEntry(place: .albums)", "VoyageEntry(place: .settings)", "action: onNeeds"],
                     "VoyageSettings": ["SettingsView()", ".environment(\\.quietRows, true)"],
                     "VoyageStart": ["VoyageNeedsSheet()", ".push(.world(", "VoyageEntry(place: .search"],
-                    "VoyageEntry": ["AlbumsView()", "LibraryView()", "VoyageSearch()", "VoyageSettings()"], "VoyageSearch": ["SearchView(input: input)"],
+                    "VoyageEntry": [".environment(\\.albumIdeas, model.voyageOpenAlbums)", "LibraryView()", "VoyageSearch()", "VoyageSettings()"],
+                    "VoyageSearch": ["SearchView(input: input)"],
                     "VoyageNeeds": ["StartTopCards(empty: EmptyLibraryCard.state(for: model)"]]
         for (file, parts) in ways {
             let code = try AppSource.read("App/Albumist/Voyage/Start/\(file).swift")
             for part in parts { #expect(code.contains(part), "\(file): \(part)") }
+        }
+        let albums = try AppSource.read("App/Albumist/Views/Albums/AlbumRowsCard.swift")
+        for part in ["PushLink(.moreAlbums(withTrips: false)", "PushLink(.history", "@Entry var albumIdeas: Int?\n"] {
+            #expect(albums.contains(part), "\(part)")
         }
     }
 }

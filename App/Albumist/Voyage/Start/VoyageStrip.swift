@@ -198,7 +198,7 @@ final class VoyageStrip {
     private func waitsForTheNextLight() {
         pause?.cancel()
         let up = rise?.share ?? 0
-        guard !isCalm, breaths < VoyageBreath.most, up == 0 || up == 1, fetch == nil else { return }
+        guard !isCalm, breaths < VoyageBreath.most, up == 0 || up > 0.995, fetch == nil else { return }
         #if DEBUG
         guard Self.breathesByItself else { return }
         #endif
@@ -231,29 +231,10 @@ final class VoyageStrip {
         // The finger's own trembling is no speed.
         let speed = seconds > 0 ? last.speed + (way / seconds - last.speed) * 0.4 : last.speed
         (last, isTurning) = ((time, place, speed, up), false)
-        if let now = arrival {
-            // Whoever touches it does not wait for it: the rest of it comes while the photos follow the finger.
-            let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || up != 0
-            arrival?.isTaken = isTaken
-            arrival?.time += seconds * (isTaken ? 3 : 1)
-            if isAsked, isTaken || now.time > VoyageArrival.caught {
-                isAsked = false
-                if !isTaken { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
-            }
-            if now.now(isCalm: isCalm).isOver {
-                arrival = nil
-                if now.kind == .runsAhead, pages.indices.contains(now.page), pages[now.page].photo != nil { comes(now.page) }
-            }
-        }
+        arrives(seconds, isPulled: up != 0)
         late = late.mapValues { $0 + seconds }.filter { $0.value < VoyageArrival.takes }
-        // Something else moves: the light goes out, and they are counted anew.
-        let isAlone = way == 0 && !isPulled && touch == nil && arrival == nil && abs(place - place.rounded()) < 0.002
-        if !isAlone { breaths = 0 }
-        if var now = breath {
-            now.time += seconds
-            if !isAlone { now.much -= seconds / VoyageBreath.goesOut }
-            breath = now.isOver ? nil : now
-        }
+        let isAlone = way == 0 && !isPulled && touch == nil && abs(place - place.rounded()) < 0.002
+        shines(seconds, isAlone: isAlone && arrival == nil)
         if isCalm {
             sway.rest()
         } else {
@@ -263,11 +244,36 @@ final class VoyageStrip {
             if let arrival, !arrival.isTaken { sway.isPulled(by: arrival.now(isCalm: false)) }
         }
         let isQuiet = arrival == nil && breath == nil && late.isEmpty && sway.rests && abs(speed) < 0.01
-        guard way == 0, !isPulled, touch == nil, isQuiet, abs(place - place.rounded()) < 0.002 else { return true }
+        guard isAlone, isQuiet else { return true }
         sway.rest()
         if let view { UserDefaults.standard.set(view.pace.line, forKey: Self.paceKey) }
         waitsForTheNextLight()
         return false
+    }
+
+    /// The silk on its way to a photo, or ahead of one.
+    private func arrives(_ seconds: Double, isPulled: Bool) {
+        guard let now = arrival else { return }
+        // Whoever touches it does not wait for it: the rest of it comes while the photos follow the finger.
+        let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || isPulled
+        arrival?.isTaken = isTaken
+        arrival?.time += seconds * (isTaken ? 3 : 1)
+        if isAsked, isTaken || now.time > VoyageArrival.caught {
+            isAsked = false
+            if !isTaken { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+        }
+        guard now.now(isCalm: isCalm).isOver else { return }
+        arrival = nil
+        if now.kind == .runsAhead, pages.indices.contains(now.page), pages[now.page].photo != nil { comes(now.page) }
+    }
+
+    /// The light in it. Something else moves: it goes out, and they are counted anew.
+    private func shines(_ seconds: Double, isAlone: Bool) {
+        if !isAlone { breaths = 0 }
+        guard var now = breath else { return }
+        now.time += seconds
+        if !isAlone { now.much -= seconds / VoyageBreath.goesOut }
+        breath = now.isOver ? nil : now
     }
 
     /// The newest trip's photo with its thread: the first opening ends with it.

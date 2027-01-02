@@ -72,7 +72,9 @@ final class VoyageReel {
         // What the finger moved is told to the page first.
         try await Task.sleep(for: .milliseconds(3))
         beat += 1
-        for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: Double(beat) / Double(Self.beats)) }
+        let time = Double(beat) / Double(Self.beats)
+        for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) { live.beats(at: time) }
+        for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: time) }
         try await Task.sleep(for: .milliseconds(3))
     }
 
@@ -153,7 +155,10 @@ extension VoyageProbe {
         let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
         let reel = try VoyageReel(of: window, megabits: 2.1)
         guard try await isShown(reel) else { return }
-        try await reel.runs(3.2)
+        try await reel.runs(3)
+        // The page rests, and a light runs through the thread.
+        VoyageStrip.latest?.breathes()
+        try await reel.runs(4.6)
         // SwiftUI hears of a finger by its touches only, not when a test moves the photos: the arrow goes there first, and the next ones come while the
         // film stands still.
         func goesBack() async throws {
@@ -183,8 +188,30 @@ extension VoyageProbe {
             reel.finger = way < height * 0.5 ? CGPoint(x: window.bounds.width * 0.6, y: height * 0.8 - way) : nil
             pull.contentOffset.y = way
         }
-        try await reel.runs(1)
+        try await reel.runs(1.6)
+        do { try await takesTheEarth(in: window, reel) } catch { Issue.record(error, "the earth") }
         try await reel.ends(as: "\(tongue)-page.mp4")
+    }
+
+    /// A finger takes the earth, and what stands under it makes room; it turns and runs out; a tap beside it brings the words back.
+    private static func takesTheEarth(in window: UIWindow, _ reel: VoyageReel) async throws {
+        let live = try #require(ScreenTree.views(in: window, of: VoyageEarthLive.self).first, "no earth"), size = window.bounds.size
+        try #require(live.earth.canBeTaken, "nothing to turn it with")
+        func finger(_ share: Double) -> CGPoint {
+            CGPoint(x: size.width * (0.72 - 0.5 * VoyageGlobe.smooth(share, 0, 1)), y: size.height * (0.36 + 0.10 * VoyageGlobe.smooth(share, 0.1, 1)))
+        }
+        live.isTaken(at: finger(0))
+        try await reel.runs(1.8) { share in
+            reel.finger = finger(share * 0.9)
+            live.isMoved(to: finger(share * 0.9))
+        }
+        reel.finger = nil
+        live.isLeft()
+        try await reel.runs(1.2)
+        #expect(live.earth.alone > 0.95, "the words did not make room")
+        live.earth.lets(go: 1.3)
+        try await reel.runs(1.9)
+        #expect(live.earth.isStill, "it does not go back")
     }
 
     /// „Zeig mir Paris“: behind the magnifier the thread one writes on hangs loose and tightens, the trip is found and tapped, and the thread brings its

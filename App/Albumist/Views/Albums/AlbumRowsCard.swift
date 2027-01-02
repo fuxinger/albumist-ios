@@ -9,13 +9,15 @@ import AlbumistEngine
 struct AlbumRowsCard: View {
     var rows: [AlbumTabSections.Row]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.albumIdeas) private var ideas
     @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 28
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
+            if let ideas, ideas > 0 { link(ideas: ideas) }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                if index > 0 {
+                if index > 0 || ideas ?? 0 > 0 {
                     // Where the words start: after the symbol's column, at the accessibility
                     // sizes at the edge (the symbol stands above them).
                     Divider()
@@ -28,6 +30,15 @@ struct AlbumRowsCard: View {
         .clipShape(shape)
         .overlay { CardEdge(shape: shape) }
         .padding(.horizontal, Theme.Spacing.l)
+    }
+
+    private func link(ideas: Int) -> some View {
+        PushLink(.moreAlbums(withTrips: false), chevron: false) {
+            line(symbol: "rectangle.stack.badge.plus", title: Text("Vorschläge"), value: Text(ideas.formatted()))
+        }
+        .accessibilityLabel(Text("Vorschläge"))
+        .accessibilityValue(Text("\(ideas) Vorschläge"))
+        .accessibilityIdentifier("albums.ideas")
     }
 
     @ViewBuilder
@@ -152,4 +163,9 @@ struct AlbumRowsCard: View {
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
     }
+}
+
+extension EnvironmentValues {
+    /// So many suggested albums wait, where no other page leads to them: then they have a row here. nil: as it always was.
+    @Entry var albumIdeas: Int?
 }

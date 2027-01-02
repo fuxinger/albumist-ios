@@ -49,7 +49,8 @@ struct VoyageFilmTests {
     @Test("Silk rises out of the dark and becomes the full stop of the first sentence, and crosses neither")
     func theThreadIsTheFullStop() throws {
         for stage in VoyageStageTests.stages {
-            let film = VoyageFilm(on: stage), stop = SIMD2(stage.width * 0.79, stage.height * 0.4)
+            // Where the app's letters have it on an iPhone 18 Pro: at 367, 300 (picture of 2 January 2027).
+            let film = VoyageFilm(on: stage), stop = SIMD2(stage.width * 0.913, stage.height * 0.343)
             func dark(_ time: Double) -> VoyagePicture { film.dark(.init(time: time, stop: stop)) }
             #expect(film.acts.isEmpty && film.picture(.init(stop: stop)) == VoyagePicture() && dark(0).threads[0].way.points.isEmpty)
             let lengths = [1.0, 2, 3, 4.6].map { dark($0).threads[0].way.length }
@@ -64,11 +65,13 @@ struct VoyageFilmTests {
             #expect(!way.contains { $0.y < stop.y - 4 } && over.isEmpty, "\(over.count) points over the second sentence, from \(over.first?.spot ?? stop)")
             #expect(way.contains { second.contains($0.y) && $0.x < side } && way.contains { $0.y > second.upperBound && $0.x > stage.width * 0.8 })
             // „Nicht so ganz gerade auf dem Punkt landen“ (Fuchs, 2 January 2027): it comes to it in a bow.
-            func heads(_ one: Int, _ other: Int) -> Double {
-                let (from, until) = (way[way.count - one], way[way.count - other])
-                return atan2(until.y - from.y, until.x - from.x)
+            func heads(before far: Double) -> Double {
+                var (at, gone) = (way.count - 1, 0.0)
+                while gone < far, at > 6 { (gone, at) = (gone + hypot(way[at].x - way[at - 1].x, way[at].y - way[at - 1].y), at - 1) }
+                return atan2(way[at].y - way[at - 5].y, way[at].x - way[at - 5].x)
             }
-            #expect(abs(heads(60, 54) - heads(8, 2)) * 180 / .pi > 35, "it lands straight: \(heads(60, 54)), \(heads(8, 2))")
+            let turned = [150.0, 110, 70, 30, 2].map { heads(before: $0 * stage.width / 402) * 180 / .pi }
+            #expect(abs(turned[0] - turned[4]) > 60 && zip(turned, turned.dropFirst()).allSatisfy { $0 > $1 }, "it lands straight: \(turned)")
         }
     }
 

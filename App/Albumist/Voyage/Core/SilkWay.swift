@@ -22,11 +22,13 @@ struct SilkPoint: Hashable, Sendable {
     /// How deep it runs behind whatever stands there, 0 to 1: that lets no light of it through (`VoyageUnder`).
     var deep = 0.0
 
-    /// The same point with everything halfway, or some other share of the way, to another one.
+    /// The same point with everything halfway, or some other share of the way, to another one. Field by field: every picture asks for thousands of them,
+    /// and through key paths they took half of its time.
     func mixed(with other: SilkPoint, _ share: Double) -> SilkPoint {
-        func at(_ path: KeyPath<SilkPoint, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * share }
-        return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden),
-                         turn: at(\.turn), casts: at(\.casts), lifted: at(\.lifted), deep: at(\.deep))
+        func at(_ one: Double, _ next: Double) -> Double { one + (next - one) * share }
+        return SilkPoint(x: at(x, other.x), y: at(y, other.y), width: at(width, other.width), blur: at(blur, other.blur), alpha: at(alpha, other.alpha),
+                         light: at(light, other.light), hidden: at(hidden, other.hidden), turn: at(turn, other.turn), casts: at(casts, other.casts),
+                         lifted: at(lifted, other.lifted), deep: at(deep, other.deep))
     }
 }
 
@@ -214,18 +216,18 @@ private struct Stretch {
     }
 
     func point(_ share: Double) -> SilkPoint {
-        let time = one + (two - one) * share, soft = share * share * (3 - 2 * share)
-        func along(_ path: KeyPath<SilkPoint, Double>) -> Double {
-            let first = before[keyPath: path] * (one - time) / one + from[keyPath: path] * time / one
-            let middle = from[keyPath: path] * (two - time) / (two - one) + until[keyPath: path] * (time - one) / (two - one)
-            let last = until[keyPath: path] * (three - time) / (three - two) + after[keyPath: path] * (time - two) / (three - two)
+        let time = one + (two - one) * share
+        func along(_ before: Double, _ from: Double, _ until: Double, _ after: Double) -> Double {
+            let first = before * (one - time) / one + from * time / one
+            let middle = from * (two - time) / (two - one) + until * (time - one) / (two - one)
+            let last = until * (three - time) / (three - two) + after * (time - two) / (three - two)
             let early = first * (two - time) / two + middle * time / two
             let late = middle * (three - time) / (three - one) + last * (time - one) / (three - one)
             return early * (two - time) / (two - one) + late * (time - one) / (two - one)
         }
-        func eased(_ path: KeyPath<SilkPoint, Double>) -> Double { from[keyPath: path] + (until[keyPath: path] - from[keyPath: path]) * soft }
-        return SilkPoint(x: along(\.x), y: along(\.y), width: eased(\.width), blur: eased(\.blur), alpha: eased(\.alpha), light: eased(\.light),
-                         hidden: eased(\.hidden), casts: eased(\.casts), lifted: eased(\.lifted))
+        var made = from.mixed(with: until, share * share * (3 - 2 * share))
+        (made.x, made.y, made.turn) = (along(before.x, from.x, until.x, after.x), along(before.y, from.y, until.y, after.y), 0)
+        return made
     }
 }
 #endif

@@ -195,6 +195,15 @@ struct VoyageSourceTests {
         }
     }
 
+    /// The sums for every single picture of a movement name their numbers themselves: through key paths one picture of the passage took seven times as
+    /// long (measured on 2 January 2027, 3.5 and 0.5 ms on a slow server).
+    @Test func noPictureGoesThroughKeyPaths() throws {
+        for file in Self.files where file.contains("/Core/") {
+            let text = try AppSource.read(file)
+            #expect(!text.contains("KeyPath<") && !text.contains("[keyPath:"), "\(file)")
+        }
+    }
+
     /// It only reads: no album, no photo and nothing sent from here.
     @Test func itChangesNothingAndSendsNothing() throws {
         for file in Self.files {

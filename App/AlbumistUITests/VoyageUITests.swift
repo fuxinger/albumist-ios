@@ -108,7 +108,11 @@ final class VoyageUITests: XCTestCase {
     }
 
     /// On the screen. Not `isHittable`: that said no of a row in plain sight (Mac proof 53312344421), so a tap on it has to prove that it can be tapped.
-    private func isThere(_ row: XCUIElement) -> Bool { row.exists && app.frame.contains(CGPoint(x: row.frame.midX, y: row.frame.midY)) }
+    /// Asked for its frame while the words go, a row that is gone ends the test (53316298960); a snapshot only says that there is none.
+    private func isThere(_ row: XCUIElement) -> Bool {
+        guard row.exists, let seen = try? row.snapshot().frame else { return false }
+        return app.frame.contains(CGPoint(x: seen.midX, y: seen.midY))
+    }
 
     /// What the run's log has to say where a test finds something else than one sees.
     private func tells(_ step: String, _ ids: [String]) {

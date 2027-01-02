@@ -190,6 +190,22 @@ extension VoyageProbe {
             }
         }
 
+        /// The newest trip's silk has a loose end: that lifts off the earth as soon as nobody holds it.
+        private func looseEnd() async throws {
+            let live = try #require(live, "no earth"), earth = live.earth, from = CGPoint(x: window.bounds.width * 0.72, y: window.bounds.height * 0.36)
+            try #require(await VoyageProbe.until(15) { earth.canBeTaken }, "nothing to turn it with")
+            live.isTaken(at: from)
+            for step in 1...60 {
+                live.isMoved(to: CGPoint(x: from.x - Double(step) * 3, y: from.y + Double(step) * 1.2))
+                try await wait(0.016)
+            }
+            live.isLeft()
+            try #require(await VoyageProbe.until(20) { earth.looseEnd == 1 }, "the thread's loose end hangs out by \(earth.looseEnd)")
+            try await wait(1.2)
+            try await picture("sharpLoose")
+            #expect(await VoyageProbe.until(40) { earth.isStill }, "it does not go back")
+        }
+
         private func sharpBetween() async throws {
             try await betweenTwoPhotos([:])
             let pull = try pull
@@ -197,6 +213,7 @@ extension VoyageProbe {
             try await tap("voyage.world") { abs(pull.contentOffset.y - window.bounds.height) < 1 }
             try await wait(1.5)
             try await picture("sharpBelow")
+            try await looseEnd()
             pull.contentOffset.y = 0
             try await wait(1)
             try await search()

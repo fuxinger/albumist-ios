@@ -17,7 +17,10 @@ extension ScreenImageTests {
     func theFirstOpeningMovesOn() async throws { try await VoyageProbe.openingMoves(isSecondHalf: true) }
 
     @Test(.enabled(if: FilmProofGate.isOn))
-    func theNewStartPageMoves() async throws { try await VoyageProbe.pageMoves() }
+    func theNewStartPageMoves() async throws { try await VoyageProbe.pageMoves(isEarth: false) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func thePhotoSinksToTheEarth() async throws { try await VoyageProbe.pageMoves(isEarth: true) }
 }
 
 /// The pictures of a window one after the other, as an MP4.
@@ -143,8 +146,9 @@ extension VoyageProbe {
         return false
     }
 
-    /// The start page as one opens the app: the photo comes, three trips back, one from far away that the thread fetches, and up to the earth.
-    static func pageMoves() async throws {
+    /// The start page as one opens the app: the photo comes, three trips back, and one from far away that the thread fetches. `isEarth`: from the newest
+    /// trip down to the earth, whose thread has its loose end there.
+    static func pageMoves(isEarth: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
         givesFilms(model)
@@ -158,8 +162,17 @@ extension VoyageProbe {
         let views = ScreenTree.views(in: window, of: UIScrollView.self)
         let strip = try #require(views.max { $0.contentSize.width < $1.contentSize.width })
         let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
-        let reel = try VoyageReel(of: window, megabits: 2.1)
+        let reel = try VoyageReel(of: window, megabits: isEarth ? 3.4 : 2.7)
         guard try await isShown(reel) else { return }
+        if isEarth {
+            // Its photo has come, and the page rests.
+            for _ in 0..<90 { try await reel.passes() }
+            try await reel.runs(1)
+            #expect(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
+            try await twoFingers(on: pull, reel)
+            do { try await takesTheEarth(in: window, reel) } catch { Issue.record(error, "the earth") }
+            return try await reel.ends(as: "\(tongue)-earth.mp4")
+        }
         try await reel.runs(3)
         // The page rests, and a light runs through the thread.
         VoyageStrip.latest?.breathes()
@@ -187,9 +200,6 @@ extension VoyageProbe {
         }
         // Whatever fails there, the film comes.
         do { try await asks(for: "Paris", in: window, strip, reel) } catch { Issue.record(error, "the search") }
-        #expect(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
-        try await twoFingers(on: pull, reel)
-        do { try await takesTheEarth(in: window, reel) } catch { Issue.record(error, "the earth") }
         try await reel.ends(as: "\(tongue)-page.mp4")
     }
 
@@ -217,7 +227,8 @@ extension VoyageProbe {
         }
     }
 
-    /// A finger takes the earth, and what stands under it makes room; it turns and runs out; a tap beside it brings the words back.
+    /// A finger takes the earth, and what stands under it makes room; it turns and runs out. Then the thread's loose end lifts off and hangs over it, and
+    /// left alone the earth turns back to the trip, and the words come again.
     private static func takesTheEarth(in window: UIWindow, _ reel: VoyageReel) async throws {
         let live = try #require(ScreenTree.views(in: window, of: VoyageEarthLive.self).first, "no earth"), size = window.bounds.size
         try #require(live.earth.canBeTaken, "nothing to turn it with")
@@ -233,8 +244,9 @@ extension VoyageProbe {
         live.isLeft()
         try await reel.runs(1.2)
         #expect(live.earth.alone > 0.95, "the words did not make room")
-        live.earth.lets(go: 1.3)
-        try await reel.runs(1.9)
+        try await reel.runs(4)
+        #expect(live.earth.looseEnd == 1, "the thread's loose end hangs out by \(live.earth.looseEnd)")
+        try await reel.runs(5.6)
         #expect(live.earth.isStill, "it does not go back")
     }
 

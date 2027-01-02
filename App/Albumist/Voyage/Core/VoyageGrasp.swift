@@ -175,7 +175,7 @@ struct VoyageGrasp: Hashable, Sendable {
             let most = min(max(stand.near, 1), Self.nearest)
             stand.near = most + (stand.near - most) * exp(-seconds / 0.12)
             let fast = max(abs(speed.x), abs(speed.y))
-            if let ends, !isCalm, stand.hold > 0.9, fast < 14 { loose.comes(of: ends, on: globe(rests)) }
+            if let ends, !isCalm, stand.hold > 0.9, fast < 14 { loose.comes(of: ends, on: globe(rests), near: stand.near) }
             loose.beats(seconds, isOut: true)
             // It waits from when it stands still.
             phase = .left(fast > 3 ? 0 : since + seconds)

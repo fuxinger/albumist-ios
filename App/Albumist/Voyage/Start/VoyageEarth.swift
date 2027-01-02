@@ -189,6 +189,8 @@ final class VoyageEarth {
     /// The page is up, and there is something to turn it with.
     var canBeTaken: Bool { brush != nil && grasp != nil && isUp }
     var isStill: Bool { grasp?.isStill != false }
+    /// So much of the thread's loose end hangs over it.
+    var looseEnd: Double { grasp?.loose.out ?? 0 }
 
     /// A finger comes, or a second one: `spot` is between them, in points of the page.
     func isTaken(at spot: SIMD2<Double>) {
@@ -215,8 +217,9 @@ final class VoyageEarth {
     /// So much later; false: it rests.
     func beats(_ seconds: Double) -> Bool {
         guard brush != nil, let rests else { return false }
-        // Only the newest trip's silk ends on the earth.
-        grasp?.ends = goes == nil || goes == order?.stops.last?.trip ? web(at: number(of: goes)) : nil
+        // An older trip's silk goes on and has no free end.
+        let web = web(at: number(of: goes))
+        grasp?.ends = web.runsOut == nil ? nil : web
         grasp?.beats(seconds, rests)
         if let now = grasp?.alone, now != alone { alone = now }
         stands()

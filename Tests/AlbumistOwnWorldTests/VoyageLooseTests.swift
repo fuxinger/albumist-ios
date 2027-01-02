@@ -15,7 +15,8 @@ struct VoyageLooseTests {
         let rests: VoyageGlobe
         let globe: VoyageGlobe
 
-        init(_ number: Int) {
+        /// `near`: two fingers brought the earth nearer by so much.
+        init(_ number: Int, near: Double = 1) {
             var seed = UInt64(number) &* 7_919 &+ 13
             func any(_ range: ClosedRange<Double>) -> Double {
                 seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -26,7 +27,7 @@ struct VoyageLooseTests {
             name = "\(number): \(places) under \(middle)"
             web = VoyageWeb(through: places)
             rests = VoyageGlobe(showing: places[2], width: 402, sky: VoyageGlobe.Sky(top: 62, height: 874))
-            globe = VoyageGlobe(middle: middle, radius: 183, centre: SIMD2(201, 454), wide: 0.4355)
+            globe = VoyageGlobe(middle: middle, radius: 183 * near, centre: SIMD2(201, 454), wide: 0.4355)
         }
 
         func picture(_ loose: VoyageLoose, on globe: VoyageGlobe? = nil) -> VoyagePicture {
@@ -37,13 +38,13 @@ struct VoyageLooseTests {
         }
     }
 
-    private static func isSeen(_ point: SilkPoint) -> Bool { point.alpha > 0.25 && point.x > 0 && point.x < 402 }
+    private static func isSeen(_ point: SilkPoint) -> Bool { point.alpha > 0.25 && point.x > 0 && point.x < 402 && point.y > 100 && point.y < 830 }
 
     /// Wherever one turned the earth, one calm bow hangs over it: it ends in sight, has no narrow bend, and hardly ever lies across the silk on the ground.
-    @Test func itHangsInOneCalmBow() throws {
+    @Test(arguments: [1, 1.5, 2.4]) func itHangsInOneCalmBow(near: Double) throws {
         var crossed = 0, lost = 0
-        for number in 0..<160 {
-            let this = Case(number), loose = VoyageLoose(of: this.web, on: this.globe, out: 1, time: 6)
+        for number in 0..<100 {
+            let this = Case(number, near: near), loose = VoyageLoose(of: this.web, on: this.globe, near: near, out: 1, time: 6)
             let thread = try #require(this.picture(loose).threads.last).way.points, tip = try #require(thread.last)
             #expect(thread.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width > 0 && $0.width < 12 }, "\(this.name)")
             if !Self.isSeen(tip) { lost += 1 }
@@ -57,8 +58,8 @@ struct VoyageLooseTests {
                 #expect(turn < 1e-3 || long / turn > 24, "\(this.name): a bend of only \(long / turn) points at \(here)")
             }
         }
-        #expect(lost <= 6, "\(lost) of 160 end where nobody sees it")
-        #expect(crossed <= 16, "\(crossed) of 160 cross more than once")
+        #expect(lost <= 4, "\(lost) of 100 end where nobody sees it")
+        #expect(crossed <= 10, "\(crossed) of 100 cross more than once")
     }
 
     /// The finger leaves: it comes out. The finger comes again: it slips back at once. Never does it jump, and back at the trip nothing of it is left.
@@ -103,6 +104,9 @@ struct VoyageLooseTests {
     @Test(arguments: [false, true]) func onlyTheNewestTripHasOne(isCalm: Bool) {
         let this = Case(3), older = VoyageWeb(through: VoyageGlobeTests.places, at: 2)
         #expect(older.runsOut == nil && this.web.runsOut != nil && VoyageLoose(of: older, on: this.globe, out: 1, time: 3).aim == nil)
+        // The only trip has one too, and a newest trip without a place has none.
+        let (only, nowhere) = (VoyageWeb(through: [VoyageGlobeTests.places[0]]), VoyageWeb(through: [VoyageGlobeTests.places[0], nil], at: 1))
+        #expect(only.runsOut != nil && VoyageLoose(of: only, on: this.globe, out: 1, time: 3).aim != nil && nowhere.runsOut == nil)
         var grasp = VoyageGrasp(room: VoyageGrasp.Room(width: 402, height: 874, top: 112, foot: 840), isCalm: isCalm)
         grasp.ends = isCalm ? this.web : nil
         grasp.takes(at: SIMD2(201, 420), this.rests)

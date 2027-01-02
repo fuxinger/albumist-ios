@@ -86,13 +86,11 @@ struct VoyageRow: Sendable {
             page.rest.isBehind ? made.shots.first.map { VoyagePicture.Cover(photo: photo.name, place: $0.place, part: $0.part) } : nil
         }
         var thread = VoyagePicture.Thread(way: silk.way, light: sink.light(light(index, index, at: place, sway)), shadow: Self.shadow(sway.tight), cover: cover)
-        thread.solid = sink.isSeen
         thread.glow = glow(silk.way, 0...silk.way.points.count - 1, of: page, sway, held: 0)
         made.threads.append(thread)
-        made.sparks += lights(page, end: silk.end, seen: thread.solid)
-        // As the photo lands its place shines, and again whenever a light comes there over the earth.
-        let light = VoyageBreath.ember(at: silk.end, sink.flare + 0.4 * (breath.map { $0.page == page.number ? $0.flare : 0 } ?? 0), seen: thread.solid)
-        if sink.flare > 0, light.strength > made.sparks.first?.strength ?? 0 { made.sparks = [light] }
+        made.sparks += lights(page, end: silk.end, seen: sink.ember)
+        // Its place shines as it lands there, and again whenever a light comes to it over the earth.
+        sink.home(breath.map { $0.page == page.number ? $0.flare : 0 } ?? 0).map { made.sparks.append($0) }
     }
 
     // MARK: The photos

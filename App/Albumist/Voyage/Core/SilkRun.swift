@@ -138,7 +138,8 @@ struct SilkRun: Hashable, Sendable {
 
     /// Across its way, in points: much right behind the tip and close by the person, then it only breathes; hardly any far away.
     private static func swing(width: Double, since: Double, gone: Double, time: Double) -> Double {
-        let most = width > 3.2 ? 0.85 * pow(width, 0.78) : 0.10 * width, whole = 2 * Double.pi
+        // From the thin end to the near one without a step, else one sees the silk jump there.
+        let most = 0.10 * width + (0.85 * pow(width, 0.78) - 0.10 * width) * VoyageGlobe.smooth(width, 2.6, 6), whole = 2 * Double.pi
         return most * (1.5 * exp(-since / 0.95) * sin(whole * since / 1.7) + 0.34 * sin(whole * (time / 4.6 + gone / 460))
             + 0.16 * sin(whole * (time / 2.9 - gone / 240 + 0.3)))
     }

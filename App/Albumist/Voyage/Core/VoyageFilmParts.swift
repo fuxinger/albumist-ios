@@ -31,13 +31,17 @@ extension VoyageFilm {
         func on(_ x: Double, _ y: Double, _ width: Double, _ blur: Double = 0, _ light: Double = 1) -> SilkPoint {
             SilkPoint(x: x * share, y: y, width: width * share, blur: blur * share, light: light)
         }
+        // The last quarter of an oval, and a little more: so it comes into the full stop as a comma's tail does.
+        let turns = min(240, stop.x / share - 96), low = over + 4 * high, round = 100 * Double.pi / 180
+        let wide = (stop.x - turns * share) / sin(round), deep = (low - stop.y - 1) / (1 - cos(round))
+        let last = [0.28, 0.52, 0.72, 0.87, 1].map { part -> SilkPoint in
+            SilkPoint(x: turns * share + wide * sin(round * part), y: low - deep * (1 - cos(round * part)), width: (4.2 - 1.5 * part) * share,
+                      light: 1.05 + 0.2 * part)
+        }
         return [on(-74, under + 430 * high, 52, 16, 0.5), on(26, under + 330 * high, 40, 8, 0.75), on(138, under + 248 * high, 29, 2.8, 0.9),
                 on(250, under + 182 * high, 20.5, 0.5), on(334, under + 116 * high, 15), on(370, under + 58 * high, 12.3), on(343, under + 10 * high, 10.6),
                 on(270, under - 5 * high, 9.4), on(160, under + 2 * high, 8.2), on(52, under - 22 * high, 7), on(14, middle + 4 * high, 6),
-                on(46, over + 22 * high, 5.3), on(138, over, 4.7), on(240, over + 4 * high, 4.2),
-                SilkPoint(x: stop.x - 34 * share, y: stop.y + 54 * share, width: 3.7 * share, light: 1.1),
-                SilkPoint(x: stop.x + 1, y: stop.y + 22 * share, width: 3.2 * share, light: 1.15),
-                SilkPoint(x: stop.x + 1.4, y: stop.y + 5, width: 2.9, light: 1.2)]
+                on(46, over + 22 * high, 5.3), on(min(138, turns - 60), over, 4.7), on(turns, over + 4 * high, 4.2)] + last
     }
 
     /// The moments before the first photo. `time`: since the page is there.

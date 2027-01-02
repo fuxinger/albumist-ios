@@ -78,7 +78,11 @@ struct VoyageSink: Hashable, Sendable {
         guard lies.count > 8 else { return Silk(way: SilkWay(points: lies), end: lies.last?.spot ?? place) }
         let comes = ground.flatMap { Ground($0.globe, $0.web.comes, rise) }, goes = isFree ? nil : ground.flatMap { Ground($0.globe, $0.web.goes, rise) }
         let inside = inside(lies, isFree: isFree, on: comes?.heading(at: 1)), shown = max(Int(Double(inside.count) * grown), 4)
-        var points = Array(inside.prefix(shown))
+        var points = inside.prefix(shown).map { point in
+            var made = point
+            made.alpha *= isSeen
+            return made
+        }
         let end = points[points.count - 1].spot, begin = points[0]
         if let comes, let spot = ground?.spot {
             let far = Self.lifts * hypot(begin.x - spot.x, begin.y - rise.onEarth(spot.y))
@@ -108,19 +112,19 @@ struct VoyageSink: Hashable, Sendable {
         let up = min(max(atan2(-on.y, on.x), -.pi), .pi), turn = on.x >= 0 ? min(max(0.9 - up, -0.8), 0.8) : max(min(.pi - 0.9 - up, 0.8), -0.8)
         let rests = isFree ? SIMD2(cos(up + turn), -sin(up + turn)) * 13 : on * 4
         let bends = (0..<SilkBends.count).map { lens.scale * pow(1 - calm, 1 + 0.35 * Double($0)) }
-        let near = pow(lens.scale, 0.9), fine = VoyageGlobe.smooth(share, 0.3, 0.95), behind = 1 - VoyageGlobe.smooth(share, 0.3, 0.6)
+        let wide = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9), fine = VoyageGlobe.smooth(share, 0.3, 0.95), behind = 1 - VoyageGlobe.smooth(share, 0.3, 0.6)
         return SilkBends(lies).drawn(bends, line: line + (rests - line) * calm).map { point in
             var made = point
             (made.x, made.y) = (point.x + from.x - first.x, point.y + from.y - first.y)
-            made.width = point.width * near + (Self.wide * min(point.width / 2, 1) - point.width * near) * fine
+            made.width = point.width * near + (wide * min(point.width / 2, 1) - point.width * near) * fine
             (made.blur, made.hidden) = (point.blur * lens.scale * (1 - fine), point.hidden * behind)
             (made.casts, made.lifted) = (point.casts * behind, point.lifted * lens.scale)
             return made
         }
     }
 
-    /// As wide as it is on the earth.
-    private static let wide = 2.6
+    /// As wide as it is on the earth; a little finer where one holds the whole of it.
+    private static func wide(on globe: VoyageGlobe) -> Double { 2.6 * pow(min(globe.wide, 1), 0.3) }
 
     /// One end of the silk in the air: where it is, and where it runs there.
     private struct Joint {
@@ -170,7 +174,7 @@ struct VoyageSink: Hashable, Sendable {
         init?(_ globe: VoyageGlobe, _ web: [VoyageWeb.Point], _ rise: VoyageRise) {
             guard web.count > 2 else { return nil }
             (self.globe, self.web) = (globe.seen(from: -rise.onEarth(0)), web)
-            points = self.globe.way(of: web, width: VoyageSink.wide).points.map { point in
+            points = self.globe.way(of: web, width: VoyageSink.wide(on: globe)).points.map { point in
                 var made = point
                 made.casts = 0.7
                 return made
@@ -245,11 +249,20 @@ struct VoyageSink: Hashable, Sendable {
         return made
     }
 
-    /// How brightly its place shines as the photo lands there, 0 to 1; a part of that stays.
-    var flare: Double { 0.55 * VoyageGlobe.smooth(share, 0.55, 0.90) - 0.30 * VoyageGlobe.smooth(share, 0.91, 1) }
+    /// The light of the place itself („der Punkt … ist nicht an der richtigen Stelle“, Fuchs, 2 January 2027): it is there before the photo is, shines
+    /// most as that lands, and a part of it stays. `breath`: how much a light that came along the silk makes it glow up.
+    func home(_ breath: Double) -> SilkSpark? {
+        guard let spot = ground?.spot, share > 0.2 else { return nil }
+        let flare = 0.14 * VoyageGlobe.smooth(share, 0.3, 0.6) + 0.41 * VoyageGlobe.smooth(share, 0.66, 0.88) - 0.30 * VoyageGlobe.smooth(share, 0.91, 1)
+        return VoyageBreath.ember(at: SIMD2(spot.x, rise.onEarth(spot.y)), flare + 0.4 * breath,
+                                  seen: VoyageGlobe.smooth(share, 0.2, 0.45) * VoyageGlobe.smooth(spot.front, 0.02, 0.2))
+    }
 
-    /// The place is seen; turned behind the earth it is not.
-    var isSeen: Double {
+    /// The silk's free end glows in the photo, and no longer once that has landed: there the place does.
+    var ember: Double { isSeen * (1 - VoyageGlobe.smooth(share, 0.6, 0.86)) }
+
+    /// The silk's end is seen. Once it lies on the earth, that can have turned it away.
+    private var isSeen: Double {
         guard let front = ground?.spot?.front else { return 1 - VoyageGlobe.smooth(share, 0.5, 0.9) }
         return 1 - VoyageGlobe.smooth(share, 0.7, 1) * (1 - VoyageGlobe.smooth(front, 0.02, 0.2))
     }
@@ -260,8 +273,8 @@ extension VoyageSink {
     func still(isFree: Bool) -> (way: SilkWay, solid: Double, end: SIMD2<Double>)? {
         guard let ground, rise.way > 0 else { return nil }
         let globe = ground.globe.seen(from: -rise.onEarth(0)), web = ground.web.comes + (isFree ? [] : ground.web.goes.dropFirst())
-        let points = globe.way(of: web, width: Self.wide).points
-        guard let spot = globe.way(of: ground.web.comes, width: Self.wide).points.last?.spot else { return nil }
+        let points = globe.way(of: web, width: Self.wide(on: globe)).points
+        guard let spot = globe.way(of: ground.web.comes, width: Self.wide(on: globe)).points.last?.spot else { return nil }
         let way = SilkWay(points: points.map(faded))
         return ((isFree ? way.tapered() : way).shimmering(), VoyageGlobe.smooth(share, 0.35, 0.8), spot)
     }

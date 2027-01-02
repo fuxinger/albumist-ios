@@ -87,6 +87,20 @@ struct VoyageGlobe: Hashable, Sendable {
     /// The same, in a picture whose upper edge lies at `top`.
     func seen(from top: Double) -> VoyageGlobe { VoyageGlobe(middle: middle, radius: radius, centre: SIMD2(centre.x, centre.y - top), wide: wide) }
 
+    /// The place that lies there on the screen, on a ball of radius 1; nil: nothing of the earth does.
+    func place(at spot: SIMD2<Double>) -> SIMD3<Double>? {
+        let x = (spot.x - centre.x) / radius, y = (centre.y - spot.y) / radius, left = 1 - x * x - y * y
+        return left > 0 ? right * x + up * y + back * left.squareRoot() : nil
+    }
+
+    /// What it has in its middle when this place lies there on the screen, north above as ever; nil: it cannot lie there.
+    func middle(with place: SIMD3<Double>, at spot: SIMD2<Double>) -> GeoCoordinate? {
+        let x = (spot.x - centre.x) / radius, y = (centre.y - spot.y) / radius, flat = hypot(place.x, place.y), deep = max(1 - x * x, 0).squareRoot()
+        guard abs(x) < flat, abs(y) < deep else { return nil }
+        let beside = asin(x / flat), high = atan2(place.z, flat * cos(beside)) - asin(y / deep)
+        return GeoCoordinate(latitude: high * 180 / .pi, longitude: Self.turned((atan2(place.y, place.x) - beside) * 180 / .pi))
+    }
+
     /// Of a place on a ball of radius 1 (`VoyageWeb.stops`).
     func sight(on ball: SIMD3<Double>) -> Sight { sight(of: ball, lifted: 0) }
 

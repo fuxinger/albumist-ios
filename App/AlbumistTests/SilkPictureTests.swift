@@ -107,12 +107,14 @@ struct SilkPictureTests {
         var cells: Int
     }
 
-    private static func compared(_ bytes: [UInt8], on ground: SIMD3<Double>, _ screen: SilkScreen, with draft: String) throws -> Compared {
+    /// `part`: only of these columns and rows.
+    private static func compared(_ bytes: [UInt8], on ground: SIMD3<Double>, _ screen: SilkScreen, with draft: String,
+                                 in part: ClosedRange<Int>? = nil) throws -> Compared {
         let draft = try #require(Data(base64Encoded: draft)), side = Int(10 * screen.scale), line = Int(screen.width * screen.scale)
         let columns = Int(screen.width) / 10, rows = Int(screen.height) / 10
         #expect(draft.count == columns * rows * 3)
         var off = 0.0, most = 0.0, cells = 0
-        for cell in 0..<columns * rows {
+        for cell in 0..<columns * rows where part.map({ $0.contains(cell % columns) && $0.contains(cell / columns) }) ?? true {
             var sums = SIMD3(0.0, 0, 0)
             for y in 0..<side {
                 for x in 0..<side {
@@ -152,7 +154,11 @@ struct SilkPictureTests {
         print("SILK_FACT photo: off \(found.off), most \(found.most), cells \(found.cells), chip \(drawn.milliseconds) ms")
         AtlasRenderingTests.emit("silk-photo", Self.image(drawn.bytes, 450, 600, space)?.jpegData(compressionQuality: 0.9))
         #expect(found.cells > 200, "there is no photo")
-        #expect(found.off < 3 && found.most < 12)
+        // Its edges fray like a cloud, and every chip makes another cloud of that; the photo itself is the draft's.
+        #expect(found.off < 3 && found.most < 18)
+        let middle = try Self.compared(drawn.bytes, on: SIMD3(0, 0, 0), screen, with: Self.photo, in: 4...10)
+        print("SILK_FACT the photo's middle: off \(middle.off), most \(middle.most), cells \(middle.cells)")
+        #expect(middle.cells > 100 && middle.off < 1.5 && middle.most < 5)
     }
 
     private static let photo = """

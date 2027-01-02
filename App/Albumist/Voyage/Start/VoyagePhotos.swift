@@ -70,13 +70,11 @@ final class VoyagePhotos {
     private(set) var shown: [AlbumistID: Shown] = [:]
     /// Out of which photos each one was chosen.
     @ObservationIgnored private var chosen: [AlbumistID: [AssetID]] = [:]
-    /// Photos; the tests give their own.
+    /// Photos, and Apple's cut; the tests give their own.
     @ObservationIgnored let source: any CoverSource
-    @ObservationIgnored let finder: VoyageCut.Finder
+    @ObservationIgnored let finder: VoyageCut.Finder?
 
-    init(from source: any CoverSource = ThumbnailCache.shared, front finder: @escaping VoyageCut.Finder = { await VoyagePhotoFront.found(in: $0) }) {
-        (self.source, self.finder) = (source, finder)
-    }
+    init(from source: any CoverSource = ThumbnailCache.shared, front finder: VoyageCut.Finder? = nil) { (self.source, self.finder) = (source, finder) }
 
     /// Finds the photos in this order, the one that is seen first. Asked again it only looks for what is not there yet.
     func load(_ wanted: [Wanted], size: Size) async {
@@ -104,6 +102,7 @@ final class VoyagePhotos {
             guard !Task.isCancelled else { return }
             if let found {
                 shown[one.trip] = found
+                if case .photo(let photo) = found { Self.times(photo) }
                 // Colours alone are asked for again: iCloud may bring the photo.
                 chosen[one.trip] = one.photos
                 return
@@ -115,6 +114,16 @@ final class VoyagePhotos {
 
     subscript(trip: AlbumistID) -> VoyagePhoto? {
         if case .photo(let photo)? = shown[trip] { photo } else { nil }
+    }
+
+    /// For the diagnostic report: how long after the app's start the first photo was there, and whether it was known from the last time.
+    static let paceKey = "voyage.firstPhoto"
+    private static var isTimed = false
+
+    private static func times(_ photo: VoyagePhoto) {
+        guard !isTimed, let since = VoyageDusk.since else { return }
+        isTimed = true
+        UserDefaults.standard.set(String(format: "%.1f s, %@", since, photo.cut.isKnown ? "known" : "new"), forKey: paceKey)
     }
 
     fileprivate static func place(_ one: Wanted, _ size: Size) -> VoyageCut.Place {
@@ -150,11 +159,11 @@ enum VoyagePhotoLoader {
     /// nil: nothing is known.
     @MainActor
     static func first(_ wanted: VoyagePhotos.Wanted, size: VoyagePhotos.Size, from source: any CoverSource,
-                      front finder: @escaping VoyageCut.Finder) async -> VoyagePhotos.Shown? {
+                      front finder: VoyageCut.Finder?) async -> VoyagePhotos.Shown? {
         var colours: [Color] = [], best: VoyagePhoto?, looked = 0
         for id in wanted.photos where looked < looks {
             guard !Task.isCancelled else { return nil }
-            switch await cut(id, for: VoyagePhotos.place(wanted, size), from: source, front: finder) {
+            switch await cut(id, for: VoyagePhotos.place(wanted, size), from: source, front: finder, isKept: true) {
             case .cut(let cut):
                 let photo = await VoyagePhoto.laid(cut, between: wanted.lies, on: size)
                 guard photo.cost > dear else { return .photo(photo) }
@@ -167,14 +176,16 @@ enum VoyagePhotoLoader {
         return best.map { .photo($0) } ?? .colours(colours)
     }
 
+    /// `isKept`: a page's photo, which is seen again; what is found in it is known the next time.
     @MainActor
-    static func cut(_ id: AssetID, for place: VoyageCut.Place, from source: any CoverSource, front finder: @escaping VoyageCut.Finder) async -> Answer {
+    static func cut(_ id: AssetID, for place: VoyageCut.Place, from source: any CoverSource, front finder: VoyageCut.Finder?,
+                    isKept: Bool = false) async -> Answer {
         let full = CGSize(width: place.width * place.scale, height: place.height * place.scale)
         let asked = CoverLoader.Request(ids: [id], pixels: full, least: CGSize(width: full.width * least, height: full.height * least * 0.6))
         let loaded = await CoverLoader.load(asked, from: source)
         switch loaded.shown {
         case .photo(let image, let focus):
-            let made = await VoyageCut.made(image, id: id, focus: focus, for: place, front: finder)
+            let made = await VoyageCut.made(VoyageCut.Order(id: id, image: image, focus: focus, place: place, isKept: isKept), front: finder)
             return made.map { .cut($0) } ?? (Task.isCancelled ? .silent : .colours([]))
         case .placeholder(let found): return loaded.counted == nil ? .silent : .colours(found)
         }

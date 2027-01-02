@@ -40,6 +40,7 @@ final class VoyageSwitch {
         (isOn, gaveUp) = (on, false)
         kept?.set(on, forKey: Self.key)
         kept?.set(0, forKey: Self.brokenKey)
+        if !on, kept != nil { VoyageKeptStore.forget() }
     }
 
     func beginningWasSeen() {
@@ -54,8 +55,9 @@ final class VoyageSwitch {
         let pace = UserDefaults.standard.string(forKey: VoyageStrip.paceKey) ?? "not moved yet"
         let front = UserDefaults.standard.string(forKey: VoyagePhotoFront.paceKey) ?? "no photo"
         let beginning = UserDefaults.standard.string(forKey: VoyageStory.paceKey) ?? "not seen"
+        let first = UserDefaults.standard.string(forKey: VoyagePhotos.paceKey) ?? "none"
         return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace), in front: \(front), \(VoyageEarth.reportLine), "
-            + "beginning: \(beginning)"
+            + "beginning: \(beginning), first photo: \(first)"
     }
 
     /// The new page comes up now.

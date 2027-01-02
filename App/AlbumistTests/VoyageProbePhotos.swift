@@ -102,6 +102,24 @@ extension VoyageProbe {
         return model
     }
 
+    /// The search's tiles show photos, as on an iPhone: parts of each trip's own one. A test's library has none in Photos.
+    static func givesTiles(_ model: AppModel, of trips: [String: Trip] = trips) {
+        var drawn: [String: UIImage] = [:]
+        for (number, fact) in model.facts.enumerated() where fact.categories["nature.sea"] != nil {
+            guard let name = trip(of: fact.id, in: trips)?.photo, let photo = drawn[name] ?? FilmProofTests.photo(named: name) else { continue }
+            drawn[name] = photo
+            // Always another part of it, half as large or more.
+            let chance = { (by: Double) in (Double(number) * by).truncatingRemainder(dividingBy: 1) }, wide = photo.size.width * (0.45 + 0.5 * chance(0.618))
+            let corner = CGPoint(x: (photo.size.width - wide) * chance(0.381), y: (photo.size.height - wide) * (0.12 + 0.6 * chance(0.754)))
+            let scale = 330 / wide, format = UIGraphicsImageRendererFormat()
+            (format.scale, format.opaque) = (1, true)
+            let tile = UIGraphicsImageRenderer(size: CGSize(width: 330, height: 330), format: format).image { _ in
+                photo.draw(in: CGRect(x: -corner.x * scale, y: -corner.y * scale, width: photo.size.width * scale, height: photo.size.height * scale))
+            }
+            for side in 96...130 { ThumbnailCache.shared.keepThumbnail(tile, for: fact.id, side: CGFloat(side)) }
+        }
+    }
+
     /// Each of them plays as a film, as nearly every real trip does; most of the made-up ones stay at one place. To be said before a page is open.
     static func givesFilms(_ model: AppModel) {
         let all = model.voyageTrips.map { ($0.id, StartPage.TripFacts(favorites: 0, playsAsFilm: true)) }

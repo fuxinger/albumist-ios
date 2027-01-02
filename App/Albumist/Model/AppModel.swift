@@ -4939,6 +4939,7 @@ final class AppModel {
         }
         #if ALBUMIST_OWNER
         await SunWidgetMaker.shared.forget()
+        VoyageKeptStore.forget()
         #endif
         await refreshDerived()
         return true

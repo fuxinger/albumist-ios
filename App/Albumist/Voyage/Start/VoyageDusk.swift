@@ -6,8 +6,10 @@ import SwiftUI
 struct VoyageDusk: ViewModifier {
     private static let takes = 0.5
     private static var began: ContinuousClock.Instant?
+    /// Seconds since the app's first page; nil: there was none yet.
+    static var since: Double? { began.map { (ContinuousClock.now - $0) / .seconds(1) } }
     /// Seconds until it is dark: what is to be seen from its first moment waits for that.
-    static var left: Double { began.map { min(max(takes - (ContinuousClock.now - $0) / .seconds(1), 0), takes) } ?? 0 }
+    static var left: Double { since.map { min(max(takes - $0, 0), takes) } ?? 0 }
     /// How much of the light was left when this page came: the one before it may have begun.
     @State private var light: Double
     @State private var isLit: Bool

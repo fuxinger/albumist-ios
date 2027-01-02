@@ -10,14 +10,14 @@ struct VoyageRoot: View {
     /// Where the photos come from; the tests give their own.
     private let photos: any CoverSource
     /// What stands in front in a photo; the tests give their own.
-    private let front: VoyageCut.Finder
+    private let front: VoyageCut.Finder?
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
     @State private var navigator = Navigator()
     @State private var backdrop: VoyageBackdrop
 
-    init(photos: any CoverSource = ThumbnailCache.shared, front: @escaping VoyageCut.Finder = { await VoyagePhotoFront.found(in: $0) }) {
+    init(photos: any CoverSource = ThumbnailCache.shared, front: VoyageCut.Finder? = nil) {
         (self.photos, self.front) = (photos, front)
         _backdrop = State(initialValue: VoyageBackdrop(photos: photos))
     }
@@ -37,6 +37,7 @@ struct VoyageRoot: View {
                 VoyageSwitch.shared.begins()
                 try? await Task.sleep(for: .seconds(8))
                 VoyageSwitch.shared.stands()
+                Task.detached(priority: .utility) { VoyageKeptStore.tidies() }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { VoyageSwitch.shared.stands() } }
             .onChange(of: model.route, initial: true) { _, target in

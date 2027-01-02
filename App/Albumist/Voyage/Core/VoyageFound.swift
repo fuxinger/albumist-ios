@@ -3,7 +3,7 @@ import Foundation
 
 /// What was found in a photo (A299), in shares of the whole of it: who stands in it, and what is in front. The page shows one part of the photo and the
 /// first opening's stage another one; both get their own view of it from here.
-struct VoyageFound: Hashable, Sendable {
+struct VoyageFound: Codable, Hashable, Sendable {
     /// Which part of the photo its picture in the chip's memory holds: left, top, width, height.
     var picture = SIMD4<Double>(0, 0, 1, 1)
     /// Faces, and whole persons, also from behind.

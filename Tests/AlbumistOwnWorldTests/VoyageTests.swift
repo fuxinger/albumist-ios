@@ -196,6 +196,18 @@ struct VoyageRootSourceTests {
         }
     }
 
+    /// What was found in the photos waits on the iPhone only (docs/PRIVACY.md), and is gone with the analysis and with the switch.
+    @Test func whatIsKeptOfThePhotosGoesWithTheAnalysis() throws {
+        let store = try AppSource.read("App/Albumist/Voyage/Start/VoyageKeptStore.swift")
+        #expect(store.contains("URL.cachesDirectory") && store.contains("options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]"))
+        #expect(store.contains("static let most = 12\n") && store.contains("static let days = 30.0\n"))
+        let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
+        #expect(model.contains("await SunWidgetMaker.shared.forget()\n        VoyageKeptStore.forget()\n        #endif\n        await refreshDerived()"))
+        #expect(try AppSource.read("App/Albumist/Voyage/VoyageSwitch.swift").contains("if !on, kept != nil { VoyageKeptStore.forget() }"))
+        let words = try AppSource.read("docs/PRIVACY.md")
+        for said in ["höchstens zwölf\n", "seine Farben in 12 mal 30 Punkten", "nach 30 Tagen, in denen das Foto"] { #expect(words.contains(said), "\(said)") }
+    }
+
     /// The first day held the app for good (Mac proof 53015406545): the pages were as large as their own measure, and that grew with them.
     @Test func theScreenIsMeasuredBesideThePages() throws {
         let start = try AppSource.read("App/Albumist/Voyage/Start/VoyageStart.swift")

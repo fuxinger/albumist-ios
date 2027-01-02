@@ -118,6 +118,11 @@ A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild de
 Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto; nach einer neuen Reise bis zu ihrer Drehung
 auch das Bild davor. Die Dateien haben denselben Dateischutz wie die
 Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
+Die neue Startseite mit dem Faden (bisher nur in Fuchs' eigenen Builds, A299) merkt sich im Cache-Ordner, was das iPhone in den höchstens zwölf
+zuletzt gezeigten Fotos ihrer Seiten gefunden hat: wo Gesichter und Menschen sind und was vorne steht, hinter dem der Faden verschwindet, dazu
+seine Farben in 12 mal 30 Punkten, an denen es wiedererkannt wird, nie das Foto selbst. So ist es beim nächsten Öffnen sofort da. Die Dateien
+haben denselben Dateischutz wie die Datenbank, sind kein Teil eines Backups und gehen nach 30 Tagen, in denen das Foto nicht gezeigt wurde;
+„Analyse neu aufbauen“ und das Ausschalten der neuen Startseite löschen sie sofort.
 Apples Kartenbilder für die Flüge eines Reise-Films warten auf dem Speicherplatz des iPhones statt im Arbeitsspeicher (24.12.2026): kein Foto,
 in Dateien, die schon beim Anlegen ihren Namen verlieren. Sie bleiben für das nächste Ansehen und sind weg, sobald der Film einer anderen
 Reise beginnt oder Albumist beendet wird; in ein Backup kommen sie nie.

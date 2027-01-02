@@ -69,7 +69,7 @@ final class VoyageStory {
         var years: (line: Double, gaps: [ClosedRange<Double>])?
         var scale: Double
         var source: any CoverSource
-        var finder: VoyageCut.Finder
+        var finder: VoyageCut.Finder?
     }
 
     /// Brings the photos and begins with them when the words have been read; false: there is nothing to tell with.

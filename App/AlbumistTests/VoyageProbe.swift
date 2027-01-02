@@ -111,6 +111,7 @@ enum VoyageProbe {
         let seven = other.isEmpty ? all : Dictionary(uniqueKeysWithValues: other.map { ($0.key, Trip(title: $0.value, photo: all[$0.key]?.photo)) })
         let model = try model(in: folder, of: seven)
         givesFilms(model)
+        givesTiles(model, of: seven)
         let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
         sharpness = other.isEmpty ? 3 : 2
         defer {

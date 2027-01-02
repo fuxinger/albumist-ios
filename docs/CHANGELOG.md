@@ -6,7 +6,8 @@
   füllt den ganzen Bildschirm, Ort und Datum stehen in der feinen Schrift des Entwurfs darauf, die Knöpfe sind fast durchsichtig. Jedes Foto hat seinen eigenen Weg
   des Fadens, berechnet aus seinem Horizont und dem, was vorn steht. Der Faden holt jedes Foto aus dem Dunkeln: beim ersten Start, beim Öffnen, beim Wischen und
   nach der Suche; es kommt an ihm aus der Ferne her. Neigt man das iPhone, wandert der Glanz über die Seide. Die Suche ist leer, bis man tippt; dann stehen
-  die Reisen unter dem Faden. Beim Öffnen gibt es keinen weißen Blitz mehr.
+  die Reisen unter dem Faden. Beim Öffnen gibt es keinen weißen Blitz mehr, und das
+  neueste Foto ist am nächsten Tag sofort da, denn das iPhone weiß noch, was es darin gefunden hat.
 - 31.12. Nur in Fuchs' eigenen Builds, hinter dem Schalter „Neue Startseite (Test)“ (Einstellungen, von Anfang an aus; A299, E30-245 bis E30-248): Die App
   beginnt mit einem Foto, einem Ort und einem roten Seidenfaden, der von Reise zu Reise führt. Ein Wisch geht durch die Zeit. Nach oben gezogen geht die
   Weltkugel auf, darunter steht alles andere; die Lupe sucht. Der Faden geht in jedem Foto hinter Menschen, Dingen und der Skyline durch, gerechnet nur auf

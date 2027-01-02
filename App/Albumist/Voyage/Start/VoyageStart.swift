@@ -240,9 +240,8 @@ struct VoyageStart: View {
         .onScrollPhaseChange { [strip] _, phase in strip.isSwiped = phase != .idle }
         // The thread has the next photo: one feels it, softly. Not when a new trip comes by itself.
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: middle) { [strip] _, _ in strip.isSwiped }
-        .gesture(VoyageFinger(strip: strip))
         // Two fingers together: away from the photo, to the earth. The globe does the same.
-        .gesture(VoyageTwoFingers(step: Double(step), isCalm: reduceMotion))
+        .background(VoyageFingers(strip: strip, step: Double(step), isCalm: reduceMotion))
         .accessibilityIdentifier("voyage.strip")
         .task(id: loading) { await photos.load(loading.wanted, size: loading.size) }
         .onChange(of: lying, initial: true) { _, now in strip.shows(now.pages, in: now.room) }

@@ -3,9 +3,9 @@ import XCTest
 /// „Neue Startseite (Test)“ (A299) under real fingers, on the demo library: a swipe brings the trip before, two fingers that come together let the photo
 /// sink to the earth, a finger turns that while everything under it makes room, and pulled down the photo is back.
 ///
-/// The page's own tests have no fingers. What they ask for its two fingers they have to ask the recogniser themselves, and SwiftUI puts that in only when
-/// a finger comes (Mac proof 53290518308, 2 January 2027: none of the page's views had it). How the pages look is the part of `ScreenImageTests`, how far
-/// the page goes with the fingers that of `VoyagePinchTests` on Linux.
+/// The page's own tests have no fingers: what they ask for its two fingers they have to ask the recogniser itself. So they were green while nobody heard the
+/// fingers at all (Mac proof 53299663514, 2 January 2027, the first run of this test). How the pages look is the part of `ScreenImageTests`, how far the
+/// page goes with the fingers that of `VoyagePinchTests` on Linux.
 @MainActor
 final class VoyageUITests: XCTestCase {
     private var app = XCUIApplication()
@@ -34,7 +34,11 @@ final class VoyageUITests: XCTestCase {
         let isThere = UITestWait.until("the earth after two fingers", timeout: 10) { words.isHittable }
         shot("v3-pinched")
         // So the rest is seen too.
-        if !isThere { drags(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.1)) }
+        if !isThere {
+            drags(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.1))
+            UITestWait.until("the earth after one finger", timeout: 10) { words.isHittable }
+            shot("v3-pulled")
+        }
 
         // A finger on the earth: what stands under it makes room, until somebody taps beside it.
         drags(from: CGVector(dx: 0.72, dy: 0.34), to: CGVector(dx: 0.30, dy: 0.38))
@@ -42,6 +46,8 @@ final class VoyageUITests: XCTestCase {
         shot("v4-turned")
         at(CGVector(dx: 0.5, dy: 0.93)).tap()
         UITestWait.until("the words again after a tap beside the earth", timeout: 10) { words.isHittable }
+        print("UI_FACT voyage: the words lie at \(words.exists ? "\(words.frame)" : "-"), hittable \(words.exists && words.isHittable)")
+        shot("v4-words")
 
         // Pulled down below it: the photo again.
         drags(from: CGVector(dx: 0.5, dy: 0.66), to: CGVector(dx: 0.5, dy: 0.99))

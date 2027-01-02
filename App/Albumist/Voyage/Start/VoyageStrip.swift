@@ -329,30 +329,4 @@ final class VoyageStrip {
 enum VoyageHash {
     static func of(_ text: String) -> UInt64 { text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 } }
 }
-
-/// Tells the thread where the finger is, while the photos follow it as always.
-struct VoyageFinger: UIGestureRecognizerRepresentable {
-    let strip: VoyageStrip
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Both { Both() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
-        pan.delegate = context.coordinator
-        pan.maximumNumberOfTouches = 1
-        pan.cancelsTouchesInView = false
-        return pan
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        switch recognizer.state {
-        case .began, .changed: strip.touch = context.converter.localLocation
-        default: strip.touch = nil
-        }
-    }
-
-    final class Both: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-    }
-}
 #endif

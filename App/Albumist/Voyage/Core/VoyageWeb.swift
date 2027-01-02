@@ -23,14 +23,17 @@ struct VoyageWeb: Hashable, Sendable {
         var light: Double
     }
 
-    /// From the trip before to this one's place; empty: there is no trip.
+    /// Up to this trip's place, from the trip before (`isTurned`: from the next one); empty: there is no trip.
     let comes: [Point]
-    /// From there on towards the next trip; empty: this is the newest one's, and the silk ends here.
+    /// From there on towards the next trip (`isTurned`: towards the one before); empty: this is the newest one's, and the silk ends here.
     let goes: [Point]
     /// Where this trip was; nil: there is none.
     let here: SIMD3<Double>?
     /// Every region, the newest first.
     let stops: [Stop]
+    /// The photo hangs over its place, and `comes` leads to its left end, `goes` to its right one. Clockwise around the place, from above, the right one has
+    /// to lie before the left one, or the silk crosses itself under the photo (so it did for 45 of 100 older trips at random). Else it is laid backwards.
+    let isTurned: Bool
 
     /// Places closer than this are one region, in degrees.
     static let region = 3.0
@@ -46,7 +49,7 @@ struct VoyageWeb: Hashable, Sendable {
         }
         stops = Self.stops(of: known.map(\.place))
         guard let middle = number.map({ number in known.firstIndex { $0.number == number } }) ?? known.indices.last else {
-            (comes, goes, here) = ([], [], nil)
+            (comes, goes, here, isTurned) = ([], [], nil, false)
             return
         }
         let here = known[middle].place
@@ -67,10 +70,24 @@ struct VoyageWeb: Hashable, Sendable {
         }
         let on = VoyageGlobe.unit(way[way.count - 1].place - way[way.count - 2].place)
         let after = next.map { Self.tail(from: here, on, Self.tails.goes, towards: $0.place, most: 1.5) } ?? []
-        Self.measure(&way, from: 0)
         var rest = after
+        isTurned = !rest.isEmpty && Self.lies(way.reversed(), around: here) < Self.lies(rest, around: here)
+        if isTurned { (way, rest) = (rest.reversed(), way.reversed()) }
+        Self.measure(&way, from: 0)
         Self.measure(&rest, from: way[way.count - 1].along)
         (comes, goes) = (way, rest)
+    }
+
+    /// Where a silk lies that begins at a place, on the whole: as an angle from the north, clockwise, 0 to a whole turn.
+    private static func lies(_ way: [Point], around here: SIMD3<Double>) -> Double {
+        let east = VoyageGlobe.unit(SIMD3(-here.y, here.x, 1e-9)), north = VoyageGlobe.cross(here, east)
+        let sum = way.reduce(SIMD2(0.0, 0.0)) { sum, point in
+            guard (0.02...0.5).contains(VoyageGlobe.angle(point.place, here)) else { return sum }
+            let on = SIMD2((point.place * east).sum(), (point.place * north).sum())
+            return sum + on / max(hypot(on.x, on.y), 1e-9)
+        }
+        let angle = atan2(sum.x, sum.y)
+        return angle < 0 ? angle + 2 * .pi : angle
     }
 
     /// A region stands where its newest trip was. The last ones shine most, and where one was often it is brighter too.

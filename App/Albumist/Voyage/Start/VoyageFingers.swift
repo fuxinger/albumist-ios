@@ -2,29 +2,73 @@
 import SwiftUI
 import UIKit
 
-/// Two fingers on the photo: together it sinks to the earth under them, apart it rises again, always as large as they are apart (`VoyagePinch`).
-struct VoyageTwoFingers: UIGestureRecognizerRepresentable {
+/// The fingers on the photos. One pulls at the thread there, while the photos follow it as always. Two take hold of the photo: together it sinks to the earth
+/// under them, apart it rises again, always as large as they are apart (`VoyagePinch`).
+struct VoyageFingers: UIViewRepresentable {
+    let strip: VoyageStrip
     /// From one photo to the next, in points.
     var step: Double
     /// Reduce Motion: let go, the page is at its end at once.
     var isCalm: Bool
 
-    func makeUIGestureRecognizer(context: Context) -> VoyagePinchRecognizer {
-        let pinch = VoyagePinchRecognizer()
-        pinch.delegate = pinch
-        (pinch.step, pinch.isCalm) = (step, isCalm)
-        return pinch
+    func makeUIView(context: Context) -> VoyageFingersPlace { VoyageFingersPlace(strip) }
+    func updateUIView(_ place: VoyageFingersPlace, context: Context) { (place.pinch.step, place.pinch.isCalm) = (step, isCalm) }
+}
+
+/// It lies behind the photos, as large as they are: only the fingers that come down in here mean them. They are heard where UIKit hears the page's own
+/// finger, on its scroll view. As gestures that SwiftUI put on the photos two fingers were never heard (Mac proof 53299663514, 2 January 2027).
+final class VoyageFingersPlace: UIView, UIGestureRecognizerDelegate {
+    let pan = UIPanGestureRecognizer(), pinch = VoyagePinchRecognizer(step: 0)
+    private let strip: VoyageStrip
+
+    init(_ strip: VoyageStrip) {
+        self.strip = strip
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        pinch.place = self
+        (pan.delegate, pan.maximumNumberOfTouches, pan.cancelsTouchesInView) = (self, 1, false)
+        pan.addTarget(self, action: #selector(pulled))
     }
 
-    func updateUIGestureRecognizer(_ recognizer: VoyagePinchRecognizer, context: Context) { (recognizer.step, recognizer.isCalm) = (step, isCalm) }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
 
-    func handleUIGestureRecognizerAction(_ recognizer: VoyagePinchRecognizer, context: Context) { recognizer.acts() }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        joins()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        joins()
+    }
+
+    /// The page they lie on hears them, as long as it is there.
+    private func joins() {
+        let page = window == nil ? nil : VoyagePinchRecognizer.page(around: self)
+        for hand in [pan, pinch] where hand.view !== page {
+            hand.view?.removeGestureRecognizer(hand)
+            page?.addGestureRecognizer(hand)
+        }
+    }
+
+    /// The thread there gives way to the finger.
+    @objc private func pulled() { strip.touch = pan.state == .began || pan.state == .changed ? pan.location(in: self) : nil }
+
+    func isHere(_ touch: UITouch) -> Bool { bounds.contains(touch.location(in: self)) }
+
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { isHere(touch) }
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// It moves the page that lies under the fingers, as a finger that pulls it up does: everything that hangs on that page goes along (`VoyageStart.pulled`).
 final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizerDelegate {
-    var step = 0.0
+    /// From one photo to the next, in points.
+    var step: Double
     var isCalm = false
+    /// Where the photos lie.
+    weak var place: VoyageFingersPlace?
     private weak var page: UIScrollView?
     private var pinch: VoyagePinch?
     private var run: (out: VoyagePinch.RunOut, since: CFTimeInterval)?
@@ -32,7 +76,14 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
     /// Where it put the page last. Lies that elsewhere, somebody else has moved it.
     private var put: CGFloat?
 
-    func acts() {
+    init(step: Double) {
+        self.step = step
+        super.init(target: nil, action: nil)
+        delegate = self
+        addTarget(self, action: #selector(acts))
+    }
+
+    @objc private func acts() {
         // Once a finger is gone the speed may be no number at all.
         let scale = Double(scale), speed = velocity.isFinite ? Double(velocity) : 0
         switch state {
@@ -52,13 +103,13 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
         stops()
         guard let page = Self.page(around: view) else { return }
         self.page = page
-        for scroll in [page] + Self.scrolls(in: page) {
-            // One finger came a moment before the other and has moved the page or the photos already: they let go of it now.
-            let pan = scroll.panGestureRecognizer
-            if pan.state == .began || pan.state == .changed {
-                pan.isEnabled = false
-                pan.isEnabled = true
-            }
+        let scrolls = [page] + Self.scrolls(in: page)
+        // One finger came a moment before the other and has moved the page, the photos or the thread already: they let go of it now.
+        for pan in scrolls.map(\.panGestureRecognizer) + [place?.pan].compactMap({ $0 }) where pan.state == .began || pan.state == .changed {
+            pan.isEnabled = false
+            pan.isEnabled = true
+        }
+        for scroll in scrolls {
             // And the photos go back to where they were.
             let place = Double(scroll.contentOffset.x), rests = step > 0 ? (place / step).rounded() * step : place
             if scroll !== page, scroll.contentSize.width > scroll.bounds.width, abs(place - rests) > 0.5 {
@@ -110,12 +161,10 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
 
     // MARK: Which page
 
-    /// The scroll view around the photos that goes upwards. SwiftUI puts the recogniser on a view inside that one or on one around it.
+    /// The scroll view around the photos, which goes upwards.
     static func page(around view: UIView?) -> UIScrollView? {
         guard let view else { return nil }
-        func isPage(_ scroll: UIScrollView) -> Bool { scroll.bounds.height > 0 && scroll.contentSize.height > scroll.bounds.height * 1.5 }
-        let above = sequence(first: view, next: \.superview).compactMap { $0 as? UIScrollView }.first { isPage($0) }
-        return above ?? scrolls(in: view).first { isPage($0) }
+        return sequence(first: view, next: \.superview).lazy.compactMap { $0 as? UIScrollView }.first
     }
 
     private static func scrolls(in view: UIView) -> [UIScrollView] {
@@ -129,6 +178,8 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
     }
 
     // MARK: Beside the other gestures
+
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool { place?.isHere(touch) == true }
 
     /// Photos that a finger is moving sideways go on with that.
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {

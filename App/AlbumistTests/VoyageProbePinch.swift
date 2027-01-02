@@ -8,15 +8,12 @@ extension VoyageProbe.Walk {
     /// Two fingers on the photo, as `VoyagePinchRecognizer` hears of them: it is as large as they are apart, comes back after a small pinch and lands on the
     /// earth after a large one.
     func twoFingers(_ page: UIScrollView) async throws {
-        let strip = try strip, height = Double(window.bounds.height), all = ScreenTree.views(in: window, of: UIView.self)
-        let waiting = Set(all.flatMap { view in (view.gestureRecognizers ?? []).map { "\(type(of: $0)) on \(type(of: view))" } }).sorted()
-        print("VOYAGE_FACT \(look) waiting for fingers: \(waiting)")
-        // SwiftUI puts its own in when a finger comes (`VoyageUITests` has real ones), so this one is put where that lies.
-        let pinch = VoyagePinchRecognizer()
-        pinch.step = step
-        strip.addGestureRecognizer(pinch)
-        defer { strip.removeGestureRecognizer(pinch) }
-        #expect(VoyagePinchRecognizer.page(around: pinch.view) === page, "the fingers find another page")
+        let strip = try strip, height = Double(window.bounds.height)
+        // The fingers themselves are the part of `VoyageUITests`; here they are put where the page's own recogniser has them.
+        let pinch = try #require((page.gestureRecognizers ?? []).compactMap { $0 as? VoyagePinchRecognizer }.first, "the page does not hear two fingers")
+        #expect(pinch.place?.pan.view === page, "the thread does not hear a finger")
+        #expect(abs(Double(pinch.place?.bounds.height ?? 0) - height) < 1, "the fingers are heard in \(String(describing: pinch.place?.bounds))")
+        #expect(abs(pinch.step - step) < 0.01, "from photo to photo it is \(step), not \(pinch.step)")
         #expect(pinch.gestureRecognizerShouldBegin(pinch), "two fingers on the photo are not heard")
         // While a finger moves the photos sideways, they go on with that.
         let rests = strip.contentOffset.x

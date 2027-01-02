@@ -328,6 +328,32 @@ extension SilkPictureTests {
         #expect(bytes[spark + 2] > 240 && bytes[spark + 3] > 240 && bytes[(450 * 600 + 300) * 4 + 3] < 60, "the single light is missing, or covers all")
     }
 
+    /// In a bend hardly wider than the silk its light must not lie over itself: it burned there as a bright crease (film of the first opening, Mac run
+    /// 53279793058). Worked out, that was 22 times the light beside a straight stretch; now it is one and a half times.
+    @Test func aNarrowBendDoesNotBurn() async throws {
+        let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3)
+        let down = (0...70).map { SIMD2(80, Double($0) * 2.5) }, up = down.reversed().map { SIMD2(110, $0.y) }
+        let round = (1..<24).map { Double($0) / 24 * .pi }.map { SIMD2(95 - 15 * cos($0), 175 + 15 * sin($0)) }
+        func brightest(_ spots: [SIMD2<Double>]) throws -> Int {
+            let way = SilkWay(points: spots.map { SilkPoint(x: $0.x, y: $0.y, width: 16) })
+            let bytes = try Self.drawn(SilkScene(picture: VoyagePicture(threads: [.init(way: way, light: SilkLight())])), isAlone: true, screen, machine).bytes
+            var most = 0
+            for y in stride(from: 20, to: 280, by: 3) {
+                for x in stride(from: 10, to: 190, by: 3) {
+                    let off = spots.map { SIMD2($0.x - Double(x), $0.y - Double(y)) }.map { $0.x * $0.x + $0.y * $0.y }.min() ?? 0
+                    // Beside the silk itself, which is eight points wide to each side.
+                    guard off > 121 else { continue }
+                    let sum = (0..<25).reduce(0) { $0 + Int(bytes[((y * 3 + $1 / 5) * 600 + x * 3 + $1 % 5) * 4 + 2]) }
+                    most = max(most, sum / 25)
+                }
+            }
+            return most
+        }
+        let straight = try brightest(down), bend = try brightest(down + round + up)
+        print("SILK_FACT beside a straight stretch \(straight), in a narrow bend \(bend)")
+        #expect(straight > 8 && bend < 2 * straight + 10, "beside a straight stretch \(straight), in a narrow bend \(bend)")
+    }
+
     /// Pulled up the photo hangs over the earth: it lies on the page's top sheet then, and nothing of it is left on the floor.
     @Test func aPhotoThatSinksLiesOverThePage() async throws {
         let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3), space = CGColorSpaceCreateDeviceRGB()

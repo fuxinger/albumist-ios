@@ -93,6 +93,8 @@ struct SearchView: View {
                 }
             }
             .padding(.horizontal, margin)
+            // Under the thread the first hits come softly (A299); today's page changes at once, as ever.
+            .animation(.smooth(duration: 0.3), value: input.hasOwnField && !result.ids.isEmpty)
         }
         .background(input.hasOwnField ? Color.clear : Theme.background)
         .navigationTitle("Suchen")

@@ -28,9 +28,8 @@ struct VoyageRoot: View {
     var body: some View {
         // Read here, not in the sheet's binding (as in `MainTabs`).
         let purchase = model.quickCreatePurchase, isStrong = VoyageType.draws(strong: weight == .bold)
-        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)) }
-            // Every word is drawn and measured anew with the other letters.
-            .id(isStrong)
+        // With the other letters every word on it is drawn and measured anew.
+        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)).id(isStrong) }
             .background(VoyageFootMeasure(backdrop: backdrop))
             .showsQuickCreateBanner()
             .environment(backdrop)

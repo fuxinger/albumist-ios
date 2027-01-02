@@ -97,6 +97,12 @@ extension VoyageFilm {
         return (SilkWay.rounded(inside + all.dropFirst(pieces[0] + pieces[1] + 1), at: inside.count - 1, over: 96), places)
     }
 
+    /// Under the first photo a few knots lie far apart, in the silk of the words many close together: where they meet it goes round too, within `reach`.
+    private static func laid(_ inside: [SilkPoint], _ knots: [SilkPoint], round reach: Double) -> (points: [SilkPoint], knots: [Int]) {
+        let (points, places) = joined(inside, knots)
+        return (places.count > Self.knots ? SilkWay.rounded(points, at: places[5], over: reach) : points, places)
+    }
+
     // MARK: Part II: the first photo
 
     /// The silk lets go of the sentence and pulls: something hangs on it, far away in the dark. It comes nearer until it stands on the stage.
@@ -138,7 +144,7 @@ extension VoyageFilm {
             knot.y += 84 * share * sin(.pi * min(max((near - 0.03) / 0.93, 0), 1)) * VoyageGlobe.smooth(along, 0.1, 0.33)
             return knot
         }, from: edge, min(1, 2.4 * sin(.pi * near))) : hang
-        let (points, places) = Self.joined(inside, knots)
+        let (points, places) = Self.laid(inside, knots, round: 150 * share)
         var run = SilkRun(points), pull = SilkRun.Pull(time: since + now.time, wind: 1 + 0.5 * sin(.pi * bent))
         (pull.tip, pull.tail) = (near > 0 ? tip(of: run, places, near) : 1, slid(act, at: now.time))
         let loop = loop(into: act.number + 1, at: now.time)

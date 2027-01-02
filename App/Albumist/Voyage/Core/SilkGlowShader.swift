@@ -95,14 +95,27 @@ enum SilkGlowShader {
         return float4(c, most(c));
     }
 
+    // So far beside the silk nothing else of it is nearer, at most `wide`: in a narrow bend its gleam would lie over itself there, as a bright crease.
+    static float roomBeside(const device WayPoint *way, int i, int count, float2 beside, float wide) {
+        float room = wide;
+        for (int k = 2; k <= 24; k += 2) {
+            for (int s = -1; s <= 1; s += 2) {
+                float2 off = way[clamp(i + s * k, 0, count - 1)].place.xy - way[i].place.xy;
+                float high = dot(off, beside);
+                if (high > 1e-3) room = min(room, dot(off, off) / (2. * high) + wide * smoothstep(16., 24., float(k)));
+            }
+        }
+        return room;
+    }
+
     // Right at the silk: as wide as it is thick, and where it ends the gleam ends softly.
     vertex Gleam silkGleam(uint corner [[vertex_id]], constant Values &v [[buffer(0)]], const device WayPoint *way [[buffer(1)]]) {
         int count = int(v.screen.w), i = int(corner / 2), first = int(v.shadowPart.x), last = int(v.shadowPart.y);
-        float side = corner % 2 == 0 ? -6. : 6.;
         float4 place = way[i].place, look = way[i].look;
-        float2 along = course(way, i, count);
-        float tight = max(1.6, place.z * .5 + place.w * .25 + 1.2) * v.screen.z;
-        float2 p = place.xy * v.screen.z + float2(along.y, -along.x) * tight * side;
+        float2 along = course(way, i, count), beside = float2(along.y, -along.x) * (corner % 2 == 0 ? -1. : 1.);
+        float tight = max(1.6, place.z * .5 + place.w * .25 + 1.2), room = roomBeside(way, i, count, beside, 6. * tight);
+        float2 p = (place.xy + beside * room) * v.screen.z;
+        float side = (corner % 2 == 0 ? -1. : 1.) * room / tight;
         float ends = saturate(float(i - first) / 4.) * saturate(float(last - i) / 4.);
         Gleam out;
         out.at = clip(p, v.screen.xy);

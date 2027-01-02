@@ -67,8 +67,10 @@ extension VoyageFilm {
             return next.spot * (2 * two - 3 * one + 1) + low.spot * (3 * one - 2 * two) + starts + ends
         }
         let (one, two) = (swings(0.34), swings(0.67))
-        return Knots(down: [at((from.x + 0.885) / 2 + 0.02, from.y + (0.60 - from.y) * 0.45, 5), at(0.885, 0.605, 7.5), at(0.862, 0.72, 11, 0.4),
-                            at(0.735, 0.815, 15, 1.4)],
+        // Where it comes out of the photo further at the side it stays there longer.
+        let beside = max(from.x - 0.885, 0)
+        return Knots(down: [at((from.x + 0.885) / 2 + 0.02, from.y + (0.60 - from.y) * 0.45, 5), at(0.885 + 0.6 * beside, 0.605, 7.5),
+                            at(0.862 + 0.2 * beside, 0.72, 11, 0.4), at(0.735, 0.815, 15, 1.4)],
                      low: low, up: [at(one.x / stage.width, one.y / stage.height, 8.5), at(two.x / stage.width, two.y / stage.height, 14, 1.2)])
     }
 
@@ -95,24 +97,27 @@ extension VoyageFilm {
         // The lowest point comes up from where the old silk leaves the screen; pulled, it goes down out of it, and only there it is as thick as later.
         let goes = pulled(act), out = SIMD2(loop.isRight ? goes.x : stage.width - goes.x, goes.y), low = knots.low
         var foot = was[end].mixed(with: low, loop.risen).mixed(with: last, pow(loop.tight, 3))
-        (foot.x, foot.y) = (was[end].x + (low.x + (out.x - low.x) * loop.tight - was[end].x) * loop.risen,
-                            was[end].y + (low.y + (out.y - low.y) * loop.tight - was[end].y) * loop.risen)
-        var old = goesDown(Array(was[...end]), knots, to: foot, near, loop), next = comesUp(inside, near, knots, from: foot, loop)
+        let deep = low.spot + (out - low.spot) * loop.tight, goal = was[end].spot + (deep - was[end].spot) * loop.risen
+        (foot.x, foot.y) = (goal.x, goal.y)
+        var old = goesDown(Array(was[...end]), knots, to: deep, near, loop), next = comesUp(inside, near, knots, from: foot, loop)
         Self.ends(&old, like: foot, from: edge)
         Self.ends(&next, like: foot, from: inside.count - 1)
 
-        // There it goes round, however it comes: no corner.
-        let share = stage.width / 402, pulls = VoyageGlobe.smooth(loop.tight, 0, 0.3)
-        let reach = 300 * VoyageGlobe.smooth(loop.risen, 0, 0.15) - 180 * VoyageGlobe.smooth(loop.risen, 0.5, 1) * (1 - pulls)
-        old = SilkWay.rounded(old, at: edge, over: 130 * pulls * share)
-        let whole = SilkWay.rounded(old + next.reversed().dropFirst(), at: old.count - 1, over: reach * share)
+        // There it goes round, however it comes, and where it leaves the old photo too: no corner. Pulled, it lies around something down there that is as
+        // wide as silk needs it, until nobody sees that any more.
+        let share = stage.width / 402, pulls = VoyageGlobe.smooth(loop.tight, 0, 0.3), round = loop.tight * (1 - VoyageGlobe.smooth(loop.tight, 0.75, 1))
+        let bends = max(pulls, VoyageGlobe.smooth(loop.risen, 0, 0.12) * (1 - 0.3 * VoyageGlobe.smooth(loop.risen, 0.7, 1)))
+        old = Self.around(SilkWay.rounded(old, at: edge, over: 130 * bends * share), aside: 32 * share, round, from: edge)
+        next = Self.around(next, aside: -32 * share, round, from: inside.count - 1)
+        let hangs = 90 + 210 * VoyageGlobe.smooth(loop.risen, 0, 0.15) - 180 * VoyageGlobe.smooth(loop.risen, 0.5, 1)
+        let whole = SilkWay.rounded(old + next.reversed().dropFirst(), at: old.count - 1, over: (hangs + (60 - hangs) * pulls) * share)
         var made = Self.parted(whole, at: old.count - 1, over: Hung.over * share)
         (made.old, made.next, made.beyond) = (turned(made.old, loop), turned(made.next, loop), SilkRun(Array(was[end...])).gone.last ?? 0)
         return made
     }
 
     /// From the old photo down to the lowest point: out of the bow that lay around the words, and straight when it is pulled.
-    private func goesDown(_ was: [SilkPoint], _ knots: Knots, to foot: SilkPoint, _ near: [SilkPoint], _ loop: Loop) -> [SilkPoint] {
+    private func goesDown(_ was: [SilkPoint], _ knots: Knots, to foot: SIMD2<Double>, _ near: [SilkPoint], _ loop: Loop) -> [SilkPoint] {
         let edge = loop.old.inside - 1, rest = Array(was[edge...]), shares = SilkRun(rest).share, thick = pow(loop.tight, 3)
         let hangs = Self.joined(Array(was[...edge]), knots.down + [knots.low] + knots.up.reversed())
         let low = hangs.knots.count > knots.down.count ? hangs.knots[knots.down.count] : hangs.points.count - 1
@@ -121,9 +126,12 @@ extension VoyageFilm {
             // Pulled, both pieces are as thick at the same height: it is one thread that goes round something down there.
             var straight = near[Int((shares[index] * Double(near.count - 1)).rounded())]
             straight.width += (was[edge].width - near[0].width) * (1 - shares[index])
-            let along = was[edge].spot + (foot.spot - was[edge].spot) * shares[index]
+            let along = was[edge].spot + (foot - was[edge].spot) * shares[index]
+            // Its round goes down with the lowest point, where the other piece begins.
+            let sinks = (foot - knots.low.spot) * pow(shares[index], 2)
+            let spot = point.spot + sinks + (along - point.spot - sinks) * loop.tight
             var pulls = point.mixed(with: straight, thick)
-            (pulls.x, pulls.y) = (point.x + (along.x - point.x) * loop.tight, point.y + (along.y - point.y) * loop.tight)
+            (pulls.x, pulls.y) = (spot.x, spot.y)
             return rest[index].mixed(with: pulls, loop.risen)
         }
     }
@@ -152,6 +160,23 @@ extension VoyageFilm {
             (made[at].x, made[at].y) = (spot.x, spot.y)
         }
         return made
+    }
+
+    /// A straight leg of the loop ends at its lowest point in a corner. This moves it by `much` of the way to where it ended in a quarter of a round: it
+    /// comes down so far beside (`aside`, to the right) and turns in below that point.
+    private static func around(_ leg: [SilkPoint], aside: Double, _ much: Double, from edge: Int) -> [SilkPoint] {
+        let wide = abs(aside), quarter = wide * .pi / 2, gone = SilkRun(leg).gone
+        guard much > 0, let whole = gone.last, let foot = leg.last?.spot, leg.indices.contains(edge), whole - gone[edge] > 2 * quarter else { return leg }
+        let long = whole - gone[edge], top = leg[edge].spot, side = foot + SIMD2(aside, 0)
+        return zip(leg, gone).enumerated().map { index, pair in
+            guard index > edge else { return pair.0 }
+            let left = whole - pair.1, turned = max(quarter - left, 0) / wide
+            let round = left < quarter ? foot + SIMD2(aside * cos(turned), wide * sin(turned)) : side + (top - side) * ((left - quarter) / (long - quarter))
+            let by = (round - foot - (top - foot) * (left / long)) * much
+            var made = pair.0
+            (made.x, made.y) = (made.x + by.x, made.y + by.y)
+            return made
+        }
     }
 
     /// Two pieces out of one: the first goes on a little under the other.

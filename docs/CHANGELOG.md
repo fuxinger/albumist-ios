@@ -10,7 +10,7 @@
   Lichter. Nimmt man die Erde in die Hand, macht alles darunter Platz. Darunter stehen nur noch „Alle Reisen“, „Alben“ und „Einstellungen“; Vorschläge,
   Verlauf und Rückgängig liegen in „Alben“. In der Suche sind „Zeig mir“ und das eigene Wort ein Satz in einer Größe. Fotos im Raster gehen auf diesen Seiten
   von Rand zu Rand. Beim Öffnen gibt es keinen weißen Blitz mehr, und das neueste Foto ist am nächsten Tag sofort da, denn das iPhone weiß noch, was es
-  darin gefunden hat.
+  darin gefunden hat. Ist am iPhone „Fetter Text“ an, sind auch Ort und Satz kräftiger.
 - 31.12. Nur in Fuchs' eigenen Builds, hinter dem Schalter „Neue Startseite (Test)“ (Einstellungen, von Anfang an aus; A299, E30-245 bis E30-248): Die App
   beginnt mit einem Foto, einem Ort und einem roten Seidenfaden, der von Reise zu Reise führt. Ein Wisch geht durch die Zeit. Nach oben gezogen geht die
   Weltkugel auf, darunter steht alles andere; die Lupe sucht. Der Faden geht in jedem Foto hinter Menschen, Dingen und der Skyline durch, gerechnet nur auf

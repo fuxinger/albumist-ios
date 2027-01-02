@@ -88,8 +88,9 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
         let scale = Double(scale), speed = velocity.isFinite ? Double(velocity) : 0
         switch state {
         case .began:
+            // It has waited until they moved a little: from there on the photo goes along with them, and nothing jumps.
+            self.scale = 1
             begins()
-            follows(scale)
         case .changed: follows(scale)
         case .ended: letsGo(at: scale, speed: speed)
         case .cancelled, .failed: letsGo(at: scale, speed: 0)

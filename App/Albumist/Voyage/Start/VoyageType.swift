@@ -17,10 +17,13 @@ enum VoyageType {
     /// Whose letters: these, or Apple's own, with serifs (New York) and without (San Francisco). Theirs are larger at the same size.
     enum Face: Sendable { case own, serif, sans }
     private static var face: Face {
+        // Asked for first in any case: that makes them known.
+        let own = isThere ? Face.own : .serif
         #if DEBUG
-        if let trial { return trial }
+        return trial ?? own
+        #else
+        return own
         #endif
-        return isThere ? .own : .serif
     }
     #if DEBUG
     /// The tests lay the pages in other letters beside these (`VoyageProbe.letters`).

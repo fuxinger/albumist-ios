@@ -124,7 +124,8 @@ extension VoyageProbe {
             let tile = UIGraphicsImageRenderer(size: CGSize(width: 330, height: 330), format: format).image { _ in
                 photo.draw(in: CGRect(x: -corner.x * scale, y: -corner.y * scale, width: photo.size.width * scale, height: photo.size.height * scale))
             }
-            for side in 96...130 { ThumbnailCache.shared.keepThumbnail(tile, for: fact.id, side: CGFloat(side)) }
+            // As wide as the grid asks for them: today's own, and a third of an iPhone SE, 17e and 18 Pro (`PhotoColumns`).
+            for side in [110, 123, 128, 132] { ThumbnailCache.shared.keepThumbnail(tile, for: fact.id, side: CGFloat(side)) }
         }
     }
 

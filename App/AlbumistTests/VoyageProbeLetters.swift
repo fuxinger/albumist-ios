@@ -28,7 +28,7 @@ extension VoyageProbe {
     private static func letters(_ name: String, _ isFirstDay: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try model(in: folder)
-        if isFirstDay { model.snapshot = nil }
+        if isFirstDay { model.snapshot = nil } else { givesTiles(model, to: "paris", from: ["start-paris", "paris"]) }
         // Nobody looks for what stands in front in a photo: here only the letters count.
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(.largest)), model), page = Walk(window: window, look: .usual, model: model)
         defer {
@@ -43,6 +43,7 @@ extension VoyageProbe {
             return
         }
         try #require(await until(60) { page.isThere("voyage.open") }, "the page did not draw: \(page.known)")
+        #expect(UIFont(name: "CormorantGaramond-Medium", size: 12) != nil, "the own letters are not there, the system's stand in")
         try await page.photos()
         try await page.picture("letters-\(name)-trip")
         try await page.asks(for: "Paris")

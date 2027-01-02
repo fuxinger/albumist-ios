@@ -64,7 +64,8 @@ struct VoyageArrivalTests {
         let size = picture(VoyageArrival.caught + 0.1).shots[0].place.z / 402, tight = picture(VoyageArrival.caught + 0.1).threads[0].way
         let way = SilkWay(points: Array(tight.points.suffix(lies.count))).length / size, loose = SilkWay(points: Array(lies)).length
         #expect(way < loose - 0.3 * (loose - 402) || loose < 440, "\(way) of \(loose) points: nobody pulls")
-        #expect(VoyageArrival(time: VoyageArrival.caught + 0.1).pull > 0.8 && stride(from: 0.8, to: 1.7, by: 0.01).contains { VoyageArrival(time: $0).pull < -0.1 })
+        #expect(VoyageArrival(time: VoyageArrival.caught + 0.1).pull > 0.8)
+        #expect(stride(from: 0.8, to: 1.7, by: 0.01).contains { VoyageArrival(time: $0).pull < -0.1 }, "it does not swing")
     }
 
     /// Whoever has only one trip sees the thread come in from the edge as well.

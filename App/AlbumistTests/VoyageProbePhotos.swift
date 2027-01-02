@@ -101,5 +101,11 @@ extension VoyageProbe {
         model.snapshot = snapshot
         return model
     }
+
+    /// Each of them plays as a film, as nearly every real trip does; most of the made-up ones stay at one place. To be said before a page is open.
+    static func givesFilms(_ model: AppModel) {
+        let all = model.voyageTrips.map { ($0.id, StartPage.TripFacts(favorites: 0, playsAsFilm: true)) }
+        model.travel.setFactsForTesting(Dictionary(all) { first, _ in first }, for: model.startTravelKey)
+    }
 }
 #endif

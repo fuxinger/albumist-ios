@@ -150,7 +150,7 @@ struct SilkMachine: @unchecked Sendable {
         pen.setRenderPipelineState(photos)
         for shot in picture.shots where shot.solid > 0.001 && shot.light > 0.001 {
             guard let print = moment.scene.prints[shot.photo] else { continue }
-            pen.setSilkValues(VoyageLightValues(shot, on: screen, wide: Double(print.picture.width), isLit: field != nil))
+            pen.setSilkValues(VoyageLightValues(shot, on: screen, wide: Double(print.picture.width), isLit: field != nil, isAbove: picture.isAbove))
             pen.setFragmentTexture(print.picture, index: 0)
             pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }

@@ -16,15 +16,15 @@ struct VoyageLightValues: Hashable, Sendable {
     var look = SIMD4<Float>(1.25, 1, 0, 1)
     /// How round the whole is, how much its edges fray, how dark its corners are, and whether it has edges at all.
     var shape = SIMD4<Float>(0, 0.3, 0.4, 0)
-    /// How much it covers what lies under it.
+    /// How much it covers what lies under it, and whether its light covers that too: the page lies under it then, not the dark.
     var covers = SIMD4<Float>(1, 0, 0, 0)
     /// Where its light spreads from, how far, and how much that counts.
     var lamp = SIMD4<Float>(0, 0, 1, 0)
     /// The silk shines on it: how much that adds to what is seen, how much it brings out of the dark, and whether it shines at all.
     var silk = SIMD4<Float>()
 
-    /// `wide`: so many points the photo's picture is wide. `isLit`: the silk's light is known (`SilkGlowShader`).
-    init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0, isLit: Bool = false) {
+    /// `wide`: so many points the photo's picture is wide. `isLit`: the silk's light is known (`SilkGlowShader`). `isAbove`: it lies over the page.
+    init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0, isLit: Bool = false, isAbove: Bool = false) {
         let scale = screen.scale, points = wide * shot.part.z, here = max(shot.place.z * scale, 1)
         self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), grain, Float(max(log2(points / 50), 0)))
         place = SIMD4<Float>(shot.place * scale)
@@ -34,7 +34,7 @@ struct VoyageLightValues: Hashable, Sendable {
         tone = SIMD4(Float(shot.tone.tint.x * light), Float(shot.tone.tint.y * light), Float(shot.tone.tint.z * light), Float(shot.tone.contrast))
         look = SIMD4(Float(shot.light), Float(shot.tone.colour), Float(shot.soft + max(log2(points / here), 0)), Float(shot.solid))
         shape = SIMD4(Float(shot.oval), Float(shot.cloud), Float(shot.corners), Float(shot.whole))
-        covers = SIMD4(Float(shot.covers), 0, 0, 0)
+        covers = SIMD4(Float(shot.covers), isAbove ? 1 : 0, 0, 0)
         lamp = SIMD4(Float(shot.lamp.x * scale), Float(shot.lamp.y * scale), Float(max(shot.lamp.z * scale, 1)), Float(shot.lamp.w))
         if isLit { silk = SIMD4(SilkGlowShader.onPhoto.x, SilkGlowShader.onPhoto.y, 1, 0) }
     }
@@ -88,7 +88,9 @@ enum VoyageLightShader {
         c = mix(own * float3(.62, .80, 1.06) * .8, c, smoothstep(.25, .95, light)) * out * v.tone.rgb * (1. + v.silk.x * glowing(silk));
         float lit = mix(seen * seen * (.55 + .45 * seen), 1., v.shape.w);
         float corner = 1. - v.shape.z * smoothstep(.30, 1.05, length((at - float2(.5, .52)) * float2(1.55, 1.75)));
-        return float4(onScreen(c * lit * corner) + (grain(p, v.screen.z) - .5) / 170. * min(1., seen * 8.), lit * v.covers.x) * v.look.w;
+        c = onScreen(c * lit * corner) + (grain(p, v.screen.z) - .5) / 170. * min(1., seen * 8.);
+        // Over the page a colour must never be stronger than what it covers, else its edge turns grey there.
+        return float4(c, max(lit * v.covers.x, v.covers.y * saturate(max(c.r, max(c.g, c.b))))) * v.look.w;
     }
 
     vertex Spot darkSpot(uint corner [[vertex_id]], constant Dark &v [[buffer(0)]]) {

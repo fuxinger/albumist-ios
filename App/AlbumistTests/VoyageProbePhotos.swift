@@ -98,6 +98,10 @@ extension VoyageProbe {
             proposal.title = known.title
             return proposal
         }
+        // One suggestion that is no trip: „Alben“ leads to it.
+        let sea = Set(model.facts.filter { $0.categories["nature.sea"] != nil }.map(\.id))
+        snapshot.proposals.append(AlbumProposal(id: AlbumistID("sea"), kind: .imageCategory("nature.sea"), title: "Meer", folderPath: ["Motive"],
+                                                assetIDs: sea, reliability: .certain))
         model.snapshot = snapshot
         return model
     }

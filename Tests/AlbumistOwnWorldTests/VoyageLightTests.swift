@@ -220,6 +220,9 @@ struct VoyageLightTests {
         (shot.light, shot.soft, shot.solid) = (0.4, 0.5, 0.9)
         let values = VoyageLightValues(shot, on: SilkScreen(width: 402, height: 874, scale: 3, isWide: true), wide: 1_200)
         #expect(values.screen.x == 1_206 && values.screen.y == 2_622 && values.place == SIMD4(30, 60, 600, 900) && values.look.x == 0.4 && values.look.w == 0.9)
+        // On the floor there is only the dark under it, over the page its light covers what lies there.
+        let above = VoyageLightValues(shot, on: SilkScreen(width: 402, height: 874, scale: 3), wide: 1_200, isAbove: true)
+        #expect(values.covers == SIMD4(1, 0, 0, 0) && above.covers == SIMD4(1, 1, 0, 0))
         // Drawn half as large as the picture is: one halving softer.
         #expect(abs(values.look.z - 1.5) < 1e-5)
         let shade = VoyageShadeValues(VoyageShade(), on: SilkScreen(width: 402, height: 874, scale: 3, isWide: true))

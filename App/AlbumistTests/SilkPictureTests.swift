@@ -340,5 +340,25 @@ extension SilkPictureTests {
         let photo = (225 * 600 + 300) * 4, below = (750 * 600 + 300) * 4
         #expect(top[photo + 3] > 250 && top[photo + 1] > 60 && top[below + 3] == 0, "\(top[photo..<photo + 4]), \(top[below..<below + 4])")
     }
+
+    /// Its melting side keeps its colour over the earth: a sky whose colour was stronger than what it covered turned grey there.
+    @Test func aPhotoThatSinksKeepsItsColourAtItsSides() async throws {
+        let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3), space = CGColorSpaceCreateDeviceRGB()
+        let sky = (0..<64 * 64).flatMap { _ -> [UInt8] in [215, 140, 70, 255] }, plain = try #require(Self.image(sky, 64, 64, space)?.cgImage)
+        var shot = VoyagePicture.Shot(photo: "sky", place: SIMD4(0, 0, 200, 300))
+        (shot.whole, shot.edges) = (0, SIMD4(90, 90, 90, 90))
+        var picture = VoyagePicture(shots: [shot])
+        picture.isAbove = true
+        let top = try Self.drawn(SilkScene(picture: picture, prints: ["sky": try #require(SilkPrint(plain, on: machine))]), screen, machine).bytes
+        var (worst, halves, greys) = (0, 0, 0)
+        for at in stride(from: 0, to: top.count, by: 4) {
+            let (blue, green, red, cover) = (Int(top[at]), Int(top[at + 1]), Int(top[at + 2]), Int(top[at + 3]))
+            worst = max(worst, max(blue, green, red) - cover)
+            guard blue > 50, blue < 150 else { continue }
+            halves += 1
+            if blue - red < blue / 4 { greys += 1 }
+        }
+        #expect(worst <= 1 && halves > 20_000 && greys == 0, "stronger by \(worst), \(greys) of \(halves) are grey")
+    }
 }
 #endif

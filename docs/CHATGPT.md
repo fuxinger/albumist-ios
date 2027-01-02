@@ -27,6 +27,11 @@ Gelockert seit 22.12.2026 (Fuchs, E30-105: „Chatgpt kann auch immer wieder kle
 bleibt Lead für alles und stellt die Aufgaben als Liste in `handoffs/` im Research-Repo. Jede Lieferung, die in Tests
 geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs' Wort.
 
+Starten (Fuchs 2.1.2027, E30-254: „Lass mich die Chati Aufgaben starten. Bin nicht sicher ob der Wecker pro nimmt“, „Achso,
+ja nur für neue. Ist klar“): Jede neue Aufgabe startet Fuchs selbst und wählt dabei die Stufe. Claude legt den Auftrag in
+`handoffs/` ab und gibt ihm einen kurzen Text zum Einfügen. Korrekturen und Antworten zu einer laufenden Aufgabe schreibt
+Claude direkt in Pull Request 8 des Research-Repos.
+
 - Einziges gemeinsames Register ist `GEMEINSAM.md` auf `main` von `fuxinger/Albumist-Research`. Claude schreibt dort nur
   seine eigenen Teile, sonst nur auf `claude/*`-Zweige, nie in die Oracle-Queue (dort startet nur ChatGPTs Dispatcher).
 - Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die

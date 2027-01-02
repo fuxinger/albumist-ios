@@ -140,7 +140,7 @@ extension VoyageProbe {
         let views = ScreenTree.views(in: window, of: UIScrollView.self)
         let strip = try #require(views.max { $0.contentSize.width < $1.contentSize.width })
         let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
-        let reel = try VoyageReel(of: window, megabits: 2.6)
+        let reel = try VoyageReel(of: window, megabits: 2.1)
         guard try await isShown(reel) else { return }
         try await reel.runs(3.2)
         // SwiftUI hears of a finger by its touches only, not when a test moves the photos: the arrow goes there first, and the next ones come while the
@@ -164,17 +164,9 @@ extension VoyageProbe {
             }
             try await reel.runs(1.3)
         }
-        // „Zeig mir Paris“, as the search does it while it closes: the page is dark and goes over there, and the thread brings that photo.
-        let line = try #require(VoyageStrip.latest)
-        line.holds()
-        while strip.contentOffset.x > step / 2 { try await goesBack() }
-        try await reel.runs(0.4)
-        line.fetches()
-        // Its photo is worked out while the film stands still.
-        let silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil })
-        try #require(await until(60) { !silk.now.prints.isEmpty }, "the photo from far away is missing")
-        try await reel.runs(3)
-        try #require(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
+        // Whatever fails there, the film comes.
+        do { try await asks(for: "Paris", in: window, strip, reel) } catch { Issue.record(error, "the search") }
+        #expect(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
         try await reel.runs(1.7) { share in
             let way = height * VoyageGlobe.smooth(share, 0, 1)
             reel.finger = way < height * 0.5 ? CGPoint(x: window.bounds.width * 0.6, y: height * 0.8 - way) : nil
@@ -182,6 +174,34 @@ extension VoyageProbe {
         }
         try await reel.runs(1)
         try await reel.ends(as: "\(tongue)-page.mp4")
+    }
+
+    /// „Zeig mir Paris“: behind the magnifier the thread one writes on hangs loose and tightens, the trip is found and tapped, and the thread brings its
+    /// photo. The system's own ways from page to page go by while the film stands still: it takes longer for a picture than they do.
+    private static func asks(for name: String, in window: UIWindow, _ strip: UIScrollView, _ reel: VoyageReel) async throws {
+        try await tap("voyage.search", in: window) { object("voyage.search.field", in: window) != nil }
+        try await Task.sleep(for: .seconds(1.2))
+        try await reel.runs(1)
+        let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
+        #expect(field.becomeFirstResponder())
+        // The first keyboard of a Mac takes its time.
+        try await Task.sleep(for: .seconds(3))
+        try await reel.runs(1)
+        for letter in name {
+            field.insertText(String(letter))
+            try await Task.sleep(for: .milliseconds(150))
+            try await reel.runs(0.2)
+        }
+        try #require(await until(20) { object("voyage.search.trip", in: window) != nil }, "„\(name)“ finds no trip: \(known(window))")
+        try await Task.sleep(for: .seconds(1.2))
+        try await reel.runs(1.2)
+        #expect(object("voyage.search.trip", in: window)?.accessibilityActivate() == true, "the trip took no tap")
+        let half = (window.bounds.width + VoyageRoom.gap) / 2, isThere = await until(20) { pages(in: window) == 1 && strip.contentOffset.x < half }
+        try #require(isThere, "the page is not there: \(pages(in: window)) pages at \(strip.contentOffset.x)")
+        // Its photo is worked out while the film stands still.
+        let silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil })
+        try #require(await until(60) { !silk.now.prints.isEmpty }, "the photo from far away is missing")
+        try await reel.runs(3)
     }
 
     /// The first opening from its first sentence to the start page.

@@ -154,29 +154,36 @@ enum VoyageProbe {
 
     // MARK: Helpers
 
-    /// The window as one sees it. What the graphics chip draws is not in UIKit's pictures: so its layers are drawn once more, laid into their own
-    /// views where the page has them, and taken out again.
+    /// The window as one sees it. What the graphics chip draws is not in UIKit's pictures: so its layers are drawn once more, laid where the page has
+    /// them, and taken out again. Meanwhile the chip's own are hidden: now and then one of them was in the picture after all, a moment older, and the
+    /// thread was there twice (run 53244531517, 2 of 486 pictures).
     static func shot(_ window: UIWindow) async throws -> UIImage {
         let machine = await SilkMachine.shared.value, format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque) = (sharpness, true)
-        var laid: [UIView] = []
-        defer { laid.forEach { $0.removeFromSuperview() } }
-        func lays(_ picture: UIImage?, into view: UIView) {
+        var laid: [UIView] = [], hidden: [UIView] = []
+        defer {
+            laid.forEach { $0.removeFromSuperview() }
+            hidden.forEach { $0.isHidden = false }
+        }
+        func lays(_ picture: UIImage?, for view: UIView) {
+            guard let around = view.superview, !view.isHidden else { return }
             let copy = UIImageView(image: picture)
-            copy.frame = view.bounds
-            view.addSubview(copy)
+            (copy.frame, copy.alpha) = (view.frame, view.alpha)
+            around.insertSubview(copy, aboveSubview: view)
+            view.isHidden = true
             laid.append(copy)
+            hidden.append(view)
         }
         for silk in ScreenTree.views(in: window, of: SilkView.self) where silk.bounds.width > 0 {
             guard let machine else { break }
             let scene = silk.now
-            if let floor = silk.floor, floor.window != nil { lays(try SilkPictureTests.picture(scene, floor.bounds.size, isFloor: true, machine), into: floor) }
-            lays(try SilkPictureTests.picture(scene, silk.bounds.size, machine), into: silk)
+            if let floor = silk.floor, floor.window != nil { lays(try SilkPictureTests.picture(scene, floor.bounds.size, isFloor: true, machine), for: floor) }
+            lays(try SilkPictureTests.picture(scene, silk.bounds.size, machine), for: silk)
         }
         for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) where live.earth.isLive {
             guard var scene = live.earth.scene, let globe = live.earth.globe else { continue }
             scene.globe = globe
-            lays(live.earth.brush?.picture(scene).map { UIImage(cgImage: $0) }, into: live)
+            lays(live.earth.brush?.picture(scene).map { UIImage(cgImage: $0) }, for: live)
         }
         return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     }

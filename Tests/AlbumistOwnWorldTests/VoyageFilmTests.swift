@@ -103,6 +103,26 @@ struct VoyageFilmTests {
         return zip(wide, wide.dropFirst()).allSatisfy { $0 <= $1 + 1e-9 }
     }
 
+    /// His script: „Die Spitze zieht weiter. Der Faden gleitet aus ihm heraus, während bereits das nächste aus der Dunkelheit auftaucht.“
+    @Test("It is one thread: where it left the photo before it turns around, and runs on from there to the next one")
+    func itRunsOnFromThePhotoBefore() throws {
+        for act in Self.moving.acts.dropFirst() {
+            var seen = 0
+            for time in stride(from: act.scene.from + 0.02, to: act.scene.caught, by: 0.04) {
+                let threads = Self.moving.picture(now(time)).threads
+                guard threads.count == 2, let left = threads[0].way.points.last, let comes = threads[1].way.points.last else { continue }
+                // It turns outside the screen: no end of it is ever seen there.
+                let isOutside = left.x < -20 && comes.x < -20 || left.x > 422 && comes.x > 422
+                #expect(isOutside && abs(left.x - comes.x) < 30, "photo \(act.number), \(time) s: it left at \(left.spot) and comes from \(comes.spot)")
+                seen += 1
+            }
+            #expect(seen > 3, "photo \(act.number): \(seen)")
+            // Once it stands the silk leaves it at its own side.
+            let rests = try #require(Self.moving.picture(now(act.scene.stands + 0.3)).threads.last?.way.points.last)
+            #expect((rests.x > 201) == (act.lie.near.last.map { $0.x > 201 }), "photo \(act.number) stands with its silk at \(rests)")
+        }
+    }
+
     /// What he did not want to see: a photo as a hard box on black (Fuchs, 31.12.2026).
     @Test("A photo is never a box: as long as one sees its sides they melt into the dark, and on the stage it has none")
     func aPhotoIsNeverABox() throws {

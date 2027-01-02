@@ -25,11 +25,11 @@ struct VoyageSink: Hashable, Sendable {
     var isAbove: Bool { share > 0.2 }
 
     /// Where one looks at in the photo, and where that is now: it hardly moves, until the earth has come up to it with its place. From then on they
-    /// go together.
+    /// go together, also where one has turned the earth in the hand and the place lies further down than the photo ever hung.
     private var middle: SIMD2<Double> { SIMD2(room.width / 2, room.height * 0.47) }
     private var place: SIMD2<Double> {
         let spot = ground?.spot.map { SIMD2($0.x, rise.onEarth($0.y)) } ?? SIMD2(room.width / 2, rise.onEarth(room.height * 0.4))
-        let waits = middle.y + 0.04 * room.height * VoyageGlobe.smooth(share, 0.1, 0.8), soft = 0.08 * room.height
+        let waits = middle.y + room.height * (0.04 * VoyageGlobe.smooth(share, 0.1, 0.8) + VoyageGlobe.smooth(share, 0.92, 1)), soft = 0.08 * room.height
         let near = max(soft - abs(waits - spot.y), 0) / soft
         return SIMD2(middle.x + (spot.x - middle.x) * VoyageGlobe.smooth(share, 0.3, 0.88), min(waits, spot.y) - near * near * soft / 4)
     }

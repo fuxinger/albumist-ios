@@ -67,6 +67,26 @@ struct VoyageSinkTests {
         }
     }
 
+    /// The earth in the hand may have the trip's place anywhere. Where that lay in the lower half of the screen the silk ended in the open sea above it, at the
+    /// height where the photo had waited for its place.
+    @Test func inTheHandItLeadsToItsPlaceToo() throws {
+        for lies in Self.pulled {
+            let scene = Scene(lies), width = lies.plan.room.width, height = lies.plan.height, here = try #require(scene.web.here)
+            let place = GeoCoordinate(latitude: asin(here.z) * 180 / .pi, longitude: atan2(here.y, here.x) * 180 / .pi)
+            for turn in [SIMD2(0.0, 0.0), SIMD2(0, 62), SIMD2(40, 30), SIMD2(-35, 45), SIMD2(55, -20), SIMD2(-20, -40)] {
+                let middle = GeoCoordinate(latitude: min(max(place.latitude + turn.y, -80), 80), longitude: place.longitude + turn.x)
+                let globe = VoyageGlobe(middle: middle, radius: 0.455 * width, centre: SIMD2(width / 2, 0.52 * height), wide: 0.44)
+                let ground = VoyageGround(globe: globe, web: scene.web, foot: height + 60), sight = try #require(ground.spot)
+                guard sight.front > 0.15 else { continue }
+                let spot = SIMD2(sight.x, sight.y), up = scene.row.picture(at: Double(lies.number), VoyageSway(), scene.rise(1), on: ground)
+                let points = try #require(up.threads.last).way.points, near = points.filter { $0.alpha > 0.5 }.map { Self.far($0.spot, spot) }.min() ?? 99
+                // Where it goes on it turns in a round there.
+                #expect(near < (lies.rest.isFree ? 2 : 8), "\(scene.name), turned by \(turn): \(near) points beside its place at \(spot)")
+                if lies.rest.isFree, let end = points.last { #expect(Self.far(end.spot, spot) < 16, "\(scene.name), turned by \(turn): it ends at \(end.spot)") }
+            }
+        }
+    }
+
     /// „der Punkt … ist nicht an der richtigen Stelle“ (Fuchs, 2 January 2027): the light of the place is there before the photo, on its true spot, and it
     /// shines most as that lands.
     @Test func itsLightIsWhereTheTripWas() throws {

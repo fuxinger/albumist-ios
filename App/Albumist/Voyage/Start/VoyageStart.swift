@@ -272,9 +272,7 @@ struct VoyageStart: View {
         backdrop?.wanted = nil
         guard model.voyageTrips.contains(where: { $0.id == trip }) else { return }
         strip.holds()
-        var atOnce = Transaction()
-        atOnce.disablesAnimations = true
-        withTransaction(atOnce) {
+        withTransaction(Transaction(animation: nil)) {
             seen = trip
             pull.scrollTo(edge: .top)
         }

@@ -5,6 +5,7 @@ import Testing
 import UIKit
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 @testable import Albumist
 
 /// A hand that holds the iPhone: it turns it to the right so fast, in degrees a second, or lays it on a table.

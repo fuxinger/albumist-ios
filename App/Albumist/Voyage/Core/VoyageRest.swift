@@ -21,7 +21,7 @@ struct VoyageSeam: Hashable, Sendable {
         if isLast { return VoyageSeam(y: at(0.16, 0.50), lean: -0.15 - 0.45 * two, width: 3.8 + 1.4 * three) }
         // What is near lies low, as on the ground, unless it passes over one's head.
         if isNear {
-            return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.58, 0.94), lean: (two - 0.5) * 1.5, width: 6.4 + 3.4 * three, blur: 0.15 + 0.55 * three)
+            return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.58, 0.94), lean: (two - 0.5) * 1.5, width: 8.6 + 4.6 * three, blur: 0.15 + 0.6 * three)
         }
         return VoyageSeam(y: isOdd ? at(0.52, 0.72) : at(0.10, 0.46), lean: (two - 0.5) * 1.3, width: 1.7 + 0.8 * three)
     }

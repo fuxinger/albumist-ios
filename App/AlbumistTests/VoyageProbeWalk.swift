@@ -237,6 +237,7 @@ extension VoyageProbe {
             }
             pull.contentOffset.y = 0
             try await wait(0.6)
+            if look == .usual { try await twoFingers(pull) }
             print("VOYAGE_FACT \(look) before the globe is tapped it lies at \(pull.contentOffset.y)")
             try await tap("voyage.world") { abs(pull.contentOffset.y - height) < 1 }
             try await wait(1.5)

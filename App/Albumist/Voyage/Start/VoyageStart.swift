@@ -180,6 +180,8 @@ struct VoyageStart: View {
 
     private func pulled(_ rise: VoyageRise) {
         if rise.way > 0, strip.rise?.way ?? 0 <= 0 { turnsTheEarth() }
+        // The photo is down at its place: one feels it, softly.
+        if rise.share > 0.97, strip.rise?.share ?? 1 <= 0.97 { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
         strip.rise = rise
         earth.rises(to: rise.share)
         let up = rise.share > 0.5
@@ -240,7 +242,7 @@ struct VoyageStart: View {
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: middle) { [strip] _, _ in strip.isSwiped }
         .gesture(VoyageFinger(strip: strip))
         // Two fingers together: away from the photo, to the earth. The globe does the same.
-        .simultaneousGesture(MagnifyGesture().onEnded { if $0.magnification < 0.8 { goesUp() } })
+        .gesture(VoyageTwoFingers(step: Double(step), isCalm: reduceMotion))
         .accessibilityIdentifier("voyage.strip")
         .task(id: loading) { await photos.load(loading.wanted, size: loading.size) }
         .onChange(of: lying, initial: true) { _, now in strip.shows(now.pages, in: now.room) }

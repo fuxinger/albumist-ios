@@ -6,8 +6,9 @@
   füllt den ganzen Bildschirm, Ort und Datum stehen in der feinen Schrift des Entwurfs darauf, die Knöpfe sind fast durchsichtig. Jedes Foto hat seinen eigenen Weg
   des Fadens, berechnet aus seinem Horizont und dem, was vorn steht. Der Faden holt jedes Foto aus dem Dunkeln: beim ersten Start, beim Öffnen, beim Wischen und
   nach der Suche; es kommt an ihm aus der Ferne her. Neigt man das iPhone, wandert der Glanz über die Seide, und ab und zu läuft ein Licht durch ihn. Zieht
-  man nach oben, hängt das Foto am Faden, sinkt auf die Erde und landet auf seinem Ort. Dort liegt ein einziger ruhiger Faden, alle anderen Orte sind kleine
-  Lichter. Nimmt man die Erde in die Hand, macht alles darunter Platz. Darunter stehen nur noch „Alle Reisen“, „Alben“ und „Einstellungen“; Vorschläge,
+  man nach oben, hängt das Foto am Faden, sinkt auf die Erde und landet auf seinem Ort; mit zwei
+  Fingern ist es dabei immer so groß wie deren Abstand, und man spürt leise, wenn es unten ist. Dort liegt ein einziger ruhiger Faden, alle anderen Orte
+  sind kleine Lichter. Nimmt man die Erde in die Hand, macht alles darunter Platz. Darunter stehen nur noch „Alle Reisen“, „Alben“ und „Einstellungen“; Vorschläge,
   Verlauf und Rückgängig liegen in „Alben“. In der Suche sind „Zeig mir“ und das eigene Wort ein Satz in einer Größe. Fotos im Raster gehen auf diesen Seiten
   von Rand zu Rand. Beim Öffnen gibt es keinen weißen Blitz mehr, und das neueste Foto ist am nächsten Tag sofort da, denn das iPhone weiß noch, was es
   darin gefunden hat. Ist am iPhone „Fetter Text“ an, sind auch Ort und Satz kräftiger.

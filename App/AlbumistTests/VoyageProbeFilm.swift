@@ -31,8 +31,12 @@ final class VoyageReel {
     private let size: CGSize
     private(set) var count = 0
     private(set) var beat = 0
-    /// Where a finger lies on the screen: the film shows it as a soft light spot, as a recording of an iPhone's screen does.
-    var finger: CGPoint?
+    /// Where fingers lie on the screen: the film shows each as a soft light spot, as a recording of an iPhone's screen does.
+    var fingers: [CGPoint] = []
+    var finger: CGPoint? {
+        get { fingers.first }
+        set { fingers = newValue.map { [$0] } ?? [] }
+    }
     private let began = CACurrentMediaTime()
     private var longest = 0.0
 
@@ -92,7 +96,8 @@ final class VoyageReel {
                             bytesPerRow: CVPixelBufferGetBytesPerRow(sheet), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: form)
         pen?.interpolationQuality = .high
         pen?.draw(picture, in: CGRect(origin: .zero, size: size))
-        if let finger, let pen {
+        for finger in fingers {
+            guard let pen else { break }
             let scale = size.width / window.bounds.width, spot = CGPoint(x: finger.x * scale, y: size.height - finger.y * scale)
             for (radius, light) in [(19.0, 0.16), (15.0, 0.3)] {
                 pen.setFillColor(gray: 1, alpha: light)
@@ -183,14 +188,29 @@ extension VoyageProbe {
         // Whatever fails there, the film comes.
         do { try await asks(for: "Paris", in: window, strip, reel) } catch { Issue.record(error, "the search") }
         #expect(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
-        try await reel.runs(1.7) { share in
-            let way = height * VoyageGlobe.smooth(share, 0, 1)
-            reel.finger = way < height * 0.5 ? CGPoint(x: window.bounds.width * 0.6, y: height * 0.8 - way) : nil
-            pull.contentOffset.y = way
-        }
-        try await reel.runs(1.6)
+        try await twoFingers(on: pull, reel)
         do { try await takesTheEarth(in: window, reel) } catch { Issue.record(error, "the earth") }
         try await reel.ends(as: "\(tongue)-page.mp4")
+    }
+
+    /// Two fingers take the photo and come together: it sinks to the earth under them, as large as they are apart, and let go it lands there.
+    private static func twoFingers(on pull: UIScrollView, _ reel: VoyageReel) async throws {
+        let size = pull.bounds.size, pinch = VoyagePinch(height: Double(size.height)), least = 0.40, out = pinch.lets(go: least, speed: 0)
+        func fingers(_ scale: Double) -> [CGPoint] {
+            [1.0, -1].map { CGPoint(x: size.width * (0.5 + 0.31 * scale * $0), y: size.height * (0.47 - 0.10 * scale * $0)) }
+        }
+        reel.fingers = fingers(1)
+        try await reel.runs(0.25)
+        try await reel.runs(1.5) { share in
+            let scale = 1 - (1 - least) * VoyageGlobe.smooth(share, 0, 1)
+            reel.fingers = fingers(scale)
+            pull.contentOffset.y = pinch.way(at: scale)
+        }
+        reel.fingers = []
+        try await reel.runs(2.8) { share in
+            let time = share * 2.8
+            pull.contentOffset.y = out.isOver(after: time) ? out.to : out.way(after: time)
+        }
     }
 
     /// A finger takes the earth, and what stands under it makes room; it turns and runs out; a tap beside it brings the words back.

@@ -265,3 +265,7 @@ struct VoyageLineTests {
         #expect(still.place.y == 14 && zip(places, places.dropFirst()).allSatisfy { $0 <= $1 } && places[10] > 360 && line.light(0.4).lamp > still.lamp)
     }
 }
+
+private extension VoyageGlobe {
+    func sight(of place: GeoCoordinate) -> Sight { sight(on: Self.vector(place)) }
+}

@@ -186,6 +186,10 @@ struct VoyageTaleTests {
             if seen.count == 2 { #expect(seen.allSatisfy { scenes[$0].kind == .quick }, "\(time) s: \(seen)") }
             #expect(seen.allSatisfy { score.seen(at: time).contains($0) }, "\(time) s: words without their photo")
         }
+        // The next thread runs up where they stood: they have gone before its tip is there.
+        let looped = scenes.indices.filter { scenes[$0].isLooped }
+        #expect(looped.count > 1 && looped.allSatisfy { score.words(of: $0, at: scenes[$0].leaves + 0.2) < 0.01 && scenes[$0 + 1].hangs > 0 },
+                "\(looped): \(looped.map { score.words(of: $0, at: scenes[$0].leaves + 0.2) })")
         for (number, scene) in scenes.enumerated() {
             // It can be read.
             let long = Double((0...Int(score.arrives * 30)).count { score.words(of: number, at: Double($0) / 30) > 0.9 }) / 30

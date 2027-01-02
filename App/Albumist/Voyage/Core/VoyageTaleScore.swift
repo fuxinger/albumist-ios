@@ -22,16 +22,20 @@ struct VoyageTaleScore: Hashable, Sendable {
         /// The thread sets out into the dark, and so long it runs until it has the photo; then it pulls it up, and so long that takes.
         var from: Double
         var runs: Double
+        /// So long the one before and this one hang on the thread together, before it is pulled (`VoyageFilm.Loop`). 0: it is pulled at once.
+        var hangs = 0.0
         var comes: Double
         /// It begins to draw back, and so long it is still seen. The newest one never does.
         var leaves: Double
         var goes: Double
         /// It is the very first: the thread pulls it up from far away.
         var isFirst = false
+        /// Its silk does not leave with it: that runs on to the next one, which `hangs` there.
+        var isLooped = false
 
-        /// The thread has it; it stands; it is gone.
-        var caught: Double { from + runs }
-        var stands: Double { from + runs + comes }
+        /// The thread has it and pulls; it stands; it is gone.
+        var caught: Double { from + runs + hangs }
+        var stands: Double { caught + comes }
         var gone: Double { leaves + goes }
         /// So long it draws back: it is nearly there as the thread has the next one.
         var draws: Double { 1.35 * (goes - VoyageTaleScore.both) }
@@ -57,6 +61,9 @@ struct VoyageTaleScore: Hashable, Sendable {
     /// So long one sees two photos at once: the next one has begun to come, and the one before still glimmers at the other side.
     static let both = 0.47
 
+    /// So long a loop of silk hangs between two photos that are looked at in calm.
+    static let hanging = 0.72
+
     /// So long the thread runs ahead, the photo comes and stands.
     private struct Takes {
         var runs: Double
@@ -68,16 +75,17 @@ struct VoyageTaleScore: Hashable, Sendable {
         var scenes: [Scene] = [], time = 0.0
         // The next thread sets out as a photo begins to draw back, and that one is seen until the thread has had the next one for a moment.
         func plays(_ kind: Kind, _ photo: VoyageTale.Photo, _ takes: Takes) {
-            let leaves = time + takes.runs + takes.comes + takes.stands
-            if let before = scenes.indices.last { scenes[before].goes = takes.runs + Self.both }
-            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: takes.runs, comes: takes.comes, leaves: leaves, goes: 1, isFirst: scenes.isEmpty))
+            let hangs = scenes.last?.kind == .calm && kind != .quick ? Self.hanging : 0, leaves = time + takes.runs + hangs + takes.comes + takes.stands
+            if let before = scenes.indices.last { (scenes[before].goes, scenes[before].isLooped) = (takes.runs + hangs + Self.both, hangs > 0) }
+            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: takes.runs, hangs: hangs, comes: takes.comes, leaves: leaves, goes: 1,
+                                isFirst: scenes.isEmpty))
             time = leaves
         }
         for part in tale.parts {
             switch part {
             // The first of all hangs on the thread already, far away, and stays longest.
             case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, .init(runs: 0, comes: 3.0, stands: 5.7))
-            case .calm(let photo): plays(.calm, photo, .init(runs: 0.5, comes: 1.05, stands: 2.0))
+            case .calm(let photo): plays(.calm, photo, .init(runs: 0.5, comes: 1.05, stands: 2.2))
             case .quick(let photos):
                 for (number, photo) in photos.enumerated() {
                     let share = (Double(number) + 0.5) / Double(photos.count), slow = 1 - sin(.pi * share)
@@ -109,7 +117,8 @@ struct VoyageTaleScore: Hashable, Sendable {
         switch scene.kind {
         // Not before the thread has fallen into its bow around them.
         case .calm where scene.isFirst: (comes, goes) = (scene.from + 5.8, scene.leaves - 0.4)
-        case .calm: (comes, goes) = (scene.stands - 0.15, scene.leaves - 0.1)
+        // They have gone when the tip of the thread runs over their place.
+        case .calm: (comes, goes) = (scene.stands - 0.15, scene.leaves - (scene.isLooped ? 0.4 : 0.1))
         case .quick: (comes, goes) = (number > 0 && scenes[number - 1].kind == .quick ? scene.from + 0.1 : scene.stands - 0.25, scene.leaves)
         case .again: (comes, goes) = (scene.stands - 0.1, scene.leaves - 0.2)
         case .arrival: (comes, goes) = (scene.stands - 0.1, grows - 0.2)

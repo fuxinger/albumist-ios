@@ -136,6 +136,7 @@ struct VoyageFilm: Sendable {
     /// the other side. The silk itself stays with the person and glides out of it.
     func sinking(_ act: Act, at time: Double) -> VoyageLens {
         guard !isCalm else { return VoyageLens() }
+        if act.scene.isLooped { return drawnBack(act, at: time) }
         let back = VoyageGlobe.smooth(time, act.scene.leaves, act.scene.leaves + act.scene.draws)
         return VoyageLens(scale: 1 - 0.34 * back, centre: SIMD2(stage.width / 2, 0.3776 * stage.height),
                           aside: SIMD2(act.lie.side == .left ? 0.2 : -0.2, -0.1) * back * stage.width)
@@ -146,6 +147,7 @@ struct VoyageFilm: Sendable {
     func turn(before act: Act) -> (spot: SIMD2<Double>, isLine: Bool)? {
         guard act.number > 0, !isCalm else { return nil }
         let before = acts[act.number - 1]
+        if before.scene.isLooped { return (pulled(before), false) }
         if case .again = before.scene.kind {
             return (SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height), true)
         }

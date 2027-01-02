@@ -155,8 +155,6 @@ struct SilkClock: Hashable, Sendable {
 /// How the thread kept up with the screen while it moved (A299): only counts and times, for the report. The aims were set before the first
 /// measurement: no late picture, nothing drawn at rest, at most 2 ms of the graphics chip for a picture.
 struct SilkPace: Hashable, Codable, Sendable {
-    static let chipLimit = 2.0
-
     private(set) var pictures = 0
     /// Pictures that came at least half a beat of the screen too late.
     private(set) var late = 0

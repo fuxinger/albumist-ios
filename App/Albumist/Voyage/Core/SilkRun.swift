@@ -45,6 +45,11 @@ struct SilkRun: Hashable, Sendable {
         var ahead = 0.0
         /// Where something holds the silk: its fibres hang on that point. nil: on the tip.
         var held: Int?
+        /// It goes on behind its last point, so much further; and how still that one is held (0 to 1): there another piece of silk begins.
+        var beyond = 0.0
+        var still = 0.0
+        /// So far all its fibres are rolled, in turns, so that they go on into those of the other piece.
+        var rolled = 0.0
 
         /// The tip sets out at `from` and takes so long, slowly at both ends.
         static func growing(from: Double, takes: Double, at time: Double) -> Pull {
@@ -62,6 +67,7 @@ struct SilkRun: Hashable, Sendable {
         static func == (one: Pull, other: Pull) -> Bool {
             (one.tip, one.tail, one.time, one.wind, one.ahead, one.held) == (other.tip, other.tail, other.time, other.wind, other.ahead, other.held)
                 && one.began?.at == other.began?.at && one.began?.takes == other.began?.takes
+                && (one.beyond, one.still, one.rolled) == (other.beyond, other.still, other.rolled)
         }
 
         func hash(into hasher: inout Hasher) { hasher.combine([tip, tail, time ?? -1, wind, ahead]) }
@@ -76,7 +82,7 @@ struct SilkRun: Hashable, Sendable {
         let end = isOnItsWay ? gone[last] + (gone[last + 1] - gone[last]) * over : gone[last]
         let atTip = isOnItsWay ? turns[last] + (turns[last + 1] - turns[last]) * over : turns[last]
         let hangs = pull.held.map { turns[min(max($0, 0), turns.count - 1)] } ?? atTip
-        let turned = hangs + (pull.tail + pull.ahead) * turns[turns.count - 1]
+        let turned = hangs + (pull.tail + pull.ahead) * turns[turns.count - 1] - pull.rolled
         var made = (0...last).map { index -> SilkPoint in
             var point = swung(index, pull)
             point.turn = turns[index] - turned
@@ -121,7 +127,8 @@ struct SilkRun: Hashable, Sendable {
         var point = points[index]
         guard let time = pull.time else { return point }
         // Counted from its end, which stays where it is, however long the rest of the way is by now.
-        let swing = Self.swing(width: point.width, since: pull.since(share[index]), gone: gone[index] - gone[gone.count - 1], time: time) * pull.wind
+        let left = gone[gone.count - 1] - gone[index], held = 1 - pull.still * (1 - VoyageGlobe.smooth(left, 70, 190))
+        let swing = Self.swing(width: point.width, since: pull.since(share[index]), gone: -left - pull.beyond, time: time) * pull.wind * held
         let before = points[max(index - 3, 0)], after = points[min(index + 3, points.count - 1)]
         let along = SIMD2(after.x - before.x, after.y - before.y), long = max(hypot(along.x, along.y), 1e-6)
         point.x -= along.y / long * swing

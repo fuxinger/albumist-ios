@@ -76,7 +76,6 @@ struct VoyageGlobe: Hashable, Sendable {
     /// The same, in a picture whose upper edge lies at `top`.
     func seen(from top: Double) -> VoyageGlobe { VoyageGlobe(middle: middle, radius: radius, centre: SIMD2(centre.x, centre.y - top)) }
 
-    func sight(of place: GeoCoordinate) -> Sight { sight(of: Self.vector(place), lifted: 0) }
     /// Of a place on a ball of radius 1 (`VoyageWeb.stops`).
     func sight(on ball: SIMD3<Double>) -> Sight { sight(of: ball, lifted: 0) }
 

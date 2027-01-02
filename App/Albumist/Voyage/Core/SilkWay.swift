@@ -153,8 +153,8 @@ struct SilkWay: Hashable, Sendable {
     }
 
     /// Dark depths and a sheen that comes and goes along the thread: both lie in the silk, so they travel with it.
-    func shimmering(by amount: Double = 0.34) -> SilkWay {
-        var made = self, gone = 0.0
+    func shimmering(by amount: Double = 0.34, beyond: Double = 0) -> SilkWay {
+        var made = self, gone = -beyond
         for index in points.indices.reversed() {
             if index < points.count - 1 { gone -= hypot(points[index].x - points[index + 1].x, points[index].y - points[index + 1].y) }
             let slow = 0.62 * sin(gone / 23), quick = 0.55 * sin(gone / 9.7 + 1.3) * sin(gone / 41 + 0.4)

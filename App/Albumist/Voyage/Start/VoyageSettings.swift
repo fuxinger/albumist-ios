@@ -19,7 +19,6 @@ struct VoyageSettings: View {
 
 private struct VoyageSettingsHead: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var letters: CGFloat = 50
 
     var body: some View {

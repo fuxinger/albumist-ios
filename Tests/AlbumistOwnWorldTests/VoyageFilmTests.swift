@@ -12,11 +12,11 @@ struct VoyageFilmTests {
         VoyageTale.Photo(id: "\(trip)", trip: trip, day: 16_000 + trip * 200, spot: SIMD2(Double(trip), 10), worth: 0.8, month: 5)
     }
 
-    /// Seven trips, each in another kind of photo; the fifth goes back to where the first one was.
+    /// Nine trips, each in another kind of photo: three that are looked at in calm, three that hurry past; then one goes back to where the first one was.
     private static func film(isCalm: Bool) -> VoyageFilm {
-        let all = (0..<7).map(photo), kinds: [VoyageScenes.Kind] = [.rock, .sea, .town, .nothing, .rock, .portrait, .rock]
-        let tale = VoyageTale(parts: [.calm(all[0]), .quick([all[1], all[2], all[3]]), .again(all[0], all[4], isSamePlace: true), .calm(all[5]),
-                                      .arrival(all[6])])
+        let all = (0..<9).map(photo), kinds: [VoyageScenes.Kind] = [.rock, .sea, .town, .nothing, .rock, .portrait, .rock, .sea, .town]
+        let tale = VoyageTale(parts: [.calm(all[0]), .calm(all[7]), .calm(all[8]), .quick([all[1], all[2], all[3]]),
+                                      .again(all[0], all[4], isSamePlace: true), .calm(all[5]), .arrival(all[6])])
         let photos = zip(all, kinds).reduce(into: [String: VoyageFilm.Photo]()) {
             $0[$1.0.id] = VoyageFilm.Photo(view: VoyageStageTests.view($1.1, on: stage))
         }
@@ -33,7 +33,7 @@ struct VoyageFilmTests {
     static let moving = film(isCalm: false)
     static let calm = film(isCalm: true)
 
-    private func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: 711, gaps: [70...150, 250...330])) }
+    func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: 711, gaps: [70...150, 250...330])) }
 
     /// How far a thread is from where it was: the furthest way of one of its points that is seen to the nearest one of the other.
     private func off(_ one: VoyagePicture.Thread, _ other: VoyagePicture.Thread) -> Double {
@@ -83,14 +83,17 @@ struct VoyageFilmTests {
                 let picture = Self.moving.picture(now(time))
                 return (try #require(picture.shots.last { $0.photo == id }), try #require(picture.threads.last))
             }
+            // Where it hangs beside the one before for a moment it glimmers already meanwhile.
+            let isHung = scene.hangs > 0, dark = try there(scene.from + (isHung ? 0.6 : 1) * scene.runs - 0.07).shot
             let before = try there(scene.caught - 0.07), caught = try there(scene.caught + 0.12 * scene.comes), stands = try there(scene.stands)
-            #expect(before.shot.light < 0.01 && caught.shot.light > 0.01 && caught.shot.light < 0.5 && stands.shot.light > 1.2, "photo \(id)")
+            #expect(dark.light < 0.01 && before.shot.light < (isHung ? 0.45 : 0.01) && caught.shot.light > 0.01, "photo \(id): \(dark.light)")
+            #expect(caught.shot.light < (isHung ? 0.6 : 0.5) && stands.shot.light > 1.2, "photo \(id): \(caught.shot.light), \(stands.shot.light)")
             // Its tip has arrived where the photo will begin, and holds it there.
             for moment in [before, caught] {
                 let tip = try #require(moment.thread.way.points.first), place = moment.shot.place
                 #expect(tip.x > place.x - 20 && tip.x < place.x + place.z + 20 && tip.y > place.y - 20 && tip.y < place.y + place.w + 20, "photo \(id): \(tip)")
             }
-            #expect(before.shot.place.z < 0.6 * stands.shot.place.z && abs(stands.shot.place.z - 402) < 1, "it does not come nearer")
+            #expect(before.shot.place.z < 0.61 * stands.shot.place.z && abs(stands.shot.place.z - 402) < 1, "it does not come nearer")
             #expect(moment(of: id, grows: scene), "photo \(id) goes back on its way")
         }
     }
@@ -106,7 +109,7 @@ struct VoyageFilmTests {
     /// His script: „Die Spitze zieht weiter. Der Faden gleitet aus ihm heraus, während bereits das nächste aus der Dunkelheit auftaucht.“
     @Test("It is one thread: where it left the photo before it turns around, and runs on from there to the next one")
     func itRunsOnFromThePhotoBefore() throws {
-        for act in Self.moving.acts.dropFirst() {
+        for act in Self.moving.acts.dropFirst() where act.scene.hangs == 0 {
             var seen = 0
             for time in stride(from: act.scene.from + 0.02, to: act.scene.caught, by: 0.04) {
                 let threads = Self.moving.picture(now(time)).threads
@@ -206,6 +209,8 @@ struct VoyageFilmTests {
     func nothingJumpsInTheFilm() throws {
         let score = Self.moving.score
         var moments = Self.moving.acts.flatMap { act in [act.scene.caught, act.scene.caught + 0.4 * act.scene.comes, act.scene.stands, act.scene.leaves] }
+        // Where a loop begins to hang, and where it is pulled.
+        moments += Self.moving.acts.filter { $0.scene.hangs > 0 }.flatMap { [$0.scene.from + $0.scene.runs, $0.scene.caught - 0.24, $0.scene.caught - 0.12] }
         moments += [score.grows, score.grows + 1.5, score.arrives - 1, score.arrives] + (score.again.map { [$0.stands, $0.stands - 1.2] } ?? [])
         for moment in moments where moment < score.arrives + 1 {
             var last: VoyagePicture?

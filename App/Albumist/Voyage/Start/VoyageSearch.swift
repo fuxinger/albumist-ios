@@ -78,12 +78,13 @@ struct VoyageSearch: View {
         .sharedBackgroundVisibility(.hidden)
     }
 
-    /// The photo the person came from, far away in the dark.
+    /// The photo the person came from, far away in the dark; its colours glow a little, or the dark would look grey.
     private var ground: some View {
         Color.black
             .overlay {
                 if let photo = backdrop?.photo {
                     Image(decorative: photo, scale: 1).resizable().interpolation(.high).scaledToFill().blur(radius: 22, opaque: true)
+                        .saturation(1.6)
                         .accessibilityIgnoresInvertColors()
                         .overlay { Color.black.opacity(0.74) }
                 }

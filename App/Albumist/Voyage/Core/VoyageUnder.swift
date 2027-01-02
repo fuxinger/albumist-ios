@@ -5,7 +5,7 @@ import Foundation
 /// and its shadow falls far beside it, wide and faint; before the sky there is none. So one sees how deep in the photo it is.
 enum VoyageUnder {
     /// How high it hangs before what stands there, and where nothing is known of the photo; at its free end it rises from the ground once more.
-    private static let before = 1.9, unknown = 1.1, end = 1.7
+    private static let before = 1.2, unknown = 0.8, end = 1.2
 
     /// The same points with their shadows. `top`: where the photo begins on the screen; `isFree`: the thread ends with them.
     static func shaded(_ points: [SilkPoint], in view: VoyagePath.View, top: Double = 0, isFree: Bool = false) -> [SilkPoint] {

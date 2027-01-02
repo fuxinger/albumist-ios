@@ -81,10 +81,10 @@ struct VoyageLightTests {
         }
         #expect(under(200, 10...200).allSatisfy { $0.casts < 0.01 })
         let ground = under(640, 10...200), house = under(300, 290...395), end = under(640, 10...200, isFree: true)
-        #expect(ground.allSatisfy { $0.casts > 0.99 && $0.lifted < 0.01 } && house.allSatisfy { $0.casts > 0.95 && $0.lifted > 1.5 })
+        #expect(ground.allSatisfy { $0.casts > 0.99 && $0.lifted < 0.01 } && house.allSatisfy { $0.casts > 0.95 && $0.lifted > 1.0 })
         let (near, far) = (ground[50].under, house[50].under)
         #expect(near.beside < far.beside && near.soft < far.soft && near.much > far.much)
-        #expect(end[100].lifted > 1.5 && end[20].lifted < 0.01, "the free end rises from the ground")
+        #expect(end[100].lifted > 1.0 && end[20].lifted < 0.01, "the free end rises from the ground")
         // Beside a tower there is sky down to the ground, and no shadow.
         var tower = view
         tower.front = nil
